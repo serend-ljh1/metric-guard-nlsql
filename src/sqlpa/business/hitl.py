@@ -179,9 +179,14 @@ def verify(record_id: str, cfg, db, db_path: Optional[str] = None,
         return {"ok": False, "reason": "工单缺少 指标/时间窗 信息，无法重跑验证",
                 "record_id": record_id}
     try:
+        # 比较口径从工单文本还原（工单里写了"比较口径: 同比/环比"）：
+        # 同比工单必须按去年同期的窗口重跑，否则验证结论与报警时的口径不一致。
+        comparison = ("yoy" if "同比" in f"{rec.get('question') or ''}"
+                      f"{rec.get('reject_reason') or ''}" else None)
         r = attribution.analyze(cfg, db, metric, current_spec=time_spec,
                                 dims=(rec.get("dims") or None),
-                                threshold_pct=threshold_pct)
+                                threshold_pct=threshold_pct,
+                                comparison=comparison)
     except Exception as e:  # noqa: BLE001
         return {"ok": False, "reason": f"重跑失败：{type(e).__name__}: {e}",
                 "record_id": record_id}

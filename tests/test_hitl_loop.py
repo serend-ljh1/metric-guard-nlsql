@@ -72,8 +72,9 @@ class _FakeAnalyze:
         self.calls = []
 
     def __call__(self, cfg, db, metric, current_spec=None, dims=None,
-                 threshold_pct=0.05):
-        self.calls.append({"metric": metric, "spec": current_spec, "dims": dims})
+                 threshold_pct=0.05, comparison=None):
+        self.calls.append({"metric": metric, "spec": current_spec, "dims": dims,
+                           "comparison": comparison})
         return {"ok": True, "is_abnormal": self.abnormal, "metric": metric,
                 "change_pct": -0.2 if self.abnormal else 0.01,
                 "sql": "SELECT 1", "dims": []}
@@ -105,6 +106,20 @@ def test_verify_closes_when_recovered(monkeypatch, tmpdir_clean):
     assert out["ok"] and out["status"] == "verified"
     assert storage.list_hitl("verified", limit=10)[0]["record_id"] == rid
     assert all(r["record_id"] != rid for r in hitl.queue(status="pending"))
+
+
+def test_verify_restores_yoy_from_ticket_text(monkeypatch, tmpdir_clean):
+    """同比工单重跑时必须还原同比口径，不能被悄悄按环比重跑。"""
+    from sqlpa.business import attribution
+    fake = _FakeAnalyze(abnormal=False)
+    monkeypatch.setattr(attribution, "analyze", fake)
+    rid = hitl.enqueue("指标异常归因：gmv 波动（同比）", "gmv", "",
+                       "比较口径: 同比", time_spec="2018-06")
+    hitl.resolve(rid, "fixed", actor="alice")
+
+    out = hitl.verify(rid, CFG, None)
+    assert out["ok"] and out["status"] == "verified"
+    assert fake.calls[-1]["comparison"] == "yoy"
 
 
 def test_verify_refuses_without_time_window(tmpdir_clean):

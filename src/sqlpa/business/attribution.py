@@ -52,6 +52,42 @@ def _month_span(y: int, mo: int) -> Tuple[datetime.date, datetime.date]:
     return datetime.date(y, mo, 1), datetime.date(ny, nm, 1)
 
 
+# 比较基期的两种口径：环比（上一期）与同比（去年同期）。
+# 老师要求「同环比」，因此这里把"跟谁比"显式建模，而不是让调用方自己拼 previous_spec。
+COMPARISON_MOM = "mom"
+COMPARISON_YOY = "yoy"
+
+_YOY_TOKENS = ("同比", "去年同期", "去年同月", "year over year", "year-over-year")
+
+
+def comparison_mode(*hints: Optional[str]) -> str:
+    """把外部传入的比较模式/文案归一成 ``"yoy"`` 或 ``"mom"``。
+
+    兼容三种来源：显式参数（``"yoy"``/``"同比"``）、``previous_spec`` 里的同比词、
+    用户问题原文里的「同比 / 比去年同期」。无法识别 → ``"mom"``（默认环比）。
+    """
+    for h in hints:
+        s = str(h or "").strip().lower()
+        if s in (COMPARISON_YOY, "同比", "year_over_year"):
+            return COMPARISON_YOY
+        if any(t in s for t in _YOY_TOKENS) or s == "yoy":
+            return COMPARISON_YOY
+    return COMPARISON_MOM
+
+
+def _shift_year_date(d: datetime.date, k: int = -1) -> datetime.date:
+    """日期平移 k 年；2/29 落到目标年的 2/28（平年），避免 ``replace`` 抛 ValueError。"""
+    try:
+        return d.replace(year=d.year + k)
+    except ValueError:
+        return d.replace(year=d.year + k, day=28)
+
+
+def _year_ago_window(win: Tuple[datetime.date, datetime.date]) -> Tuple[datetime.date, datetime.date]:
+    """把整段窗口平移到**去年同期**（端点各自平移一年，跨度保持不变）。"""
+    return _shift_year_date(win[0]), _shift_year_date(win[1])
+
+
 def _resolve_window(spec: str, asof: datetime.date) -> Tuple[datetime.date, datetime.date]:
     """把时间语义解析成日期区间 [start, end)；**相对时间词锚定 asof**（数据基准日）。
 
@@ -74,7 +110,12 @@ def _resolve_window(spec: str, asof: datetime.date) -> Tuple[datetime.date, date
     mm = re.search(r"(\d+)\s*天|最近(\d+)天", s)
     if mm:
         n = int(mm.group(1) or mm.group(2))
-    return asof - datetime.timedelta(days=n), asof
+    win = asof - datetime.timedelta(days=n), asof
+    # 「去年同期 / 同比」单独出现时的兜底解析：以基准日的默认滚动窗口再平移一年，
+    # 与 `_prev_label` 生成的标签保持同一语义（整月当期不会走到这里，标签是 YYYY-MM）。
+    if comparison_mode(s) == COMPARISON_YOY or "去年" in s:
+        return _year_ago_window(win)
+    return win
 
 
 def _quote(win: Tuple[datetime.date, datetime.date]) -> Tuple[str, str]:
@@ -102,8 +143,15 @@ def _range_spec(spec: str, asof: Optional[datetime.date] = None) -> Tuple[str, s
     return _quote(_resolve_window(spec, asof or _now()))
 
 
-def _previous_window(spec: str, asof: datetime.date) -> Tuple[datetime.date, datetime.date]:
-    """当前时间窗的"上一期"：整月窗口退一个月；其余（最近N天）按同跨度平移。"""
+def _previous_window(spec: str, asof: datetime.date,
+                     comparison: str = COMPARISON_MOM) -> Tuple[datetime.date, datetime.date]:
+    """当前时间窗的比较基期。
+
+    默认**环比**：整月窗口退一个月；其余（最近N天）按同跨度平移。
+    ``comparison="yoy"`` 时改为**同比**：整段窗口平移一年（去年同期）。
+    """
+    if comparison_mode(comparison, spec) == COMPARISON_YOY:
+        return _year_ago_window(_resolve_window(spec, asof))
     s = _config.canonical_time_spec(spec)
     m = re.fullmatch(r"(\d{4})[年\-](\d{1,2})月?", s)
     if m:
@@ -123,11 +171,19 @@ def _previous_window(spec: str, asof: datetime.date) -> Tuple[datetime.date, dat
     return c0 - datetime.timedelta(days=span), c1 - datetime.timedelta(days=span)
 
 
-def _prev_label(spec: str, asof: datetime.date) -> str:
+def _prev_label(spec: str, asof: datetime.date,
+                comparison: str = COMPARISON_MOM) -> str:
     """"上一期"的**可展示且可再解析**的写法（同时作为 previous_spec 落进结果/工单）。
 
     约束：必须仍能被 `_resolve_window` 解析回正确区间（HITL 重跑验证会用它）。
+    同比（comparison="yoy"）时：整月当期返回去年同期月份（如 2017-06）；
+    滚动窗口（最近N天）返回「去年同期」，由 `_resolve_window` 按基准日同跨度解析。
     """
+    if comparison_mode(comparison, spec) == COMPARISON_YOY:
+        win = _resolve_window(spec, asof)
+        if win[0].day == 1 and win[1] == _month_span(win[0].year, win[0].month)[1]:
+            return f"{win[0].year - 1:04d}-{win[0].month:02d}"
+        return "去年同期"
     s = _config.canonical_time_spec(spec)
     m = re.fullmatch(r"(\d{4})[年\-](\d{1,2})月?", s)
     if m:                                     # 显式月份 → 具体上月（如 2018-05）
@@ -350,10 +406,12 @@ def significance_test(current: Sequence[float], previous: Sequence[float],
 def analyze(cfg: BusinessConfig, db: sqlite3.Connection, metric_key: str,
             current_spec: str, previous_spec: Optional[str] = None,
             dims: Optional[List[str]] = None,
-            threshold_pct: float = 0.05) -> Dict:
+            threshold_pct: float = 0.05,
+            comparison: Optional[str] = None) -> Dict:
     """归因拆解主入口。
 
     当 |change_pct| >= threshold 时才展开维度归因，否则只报波动。
+    ``comparison`` 显式指定比较基期：``"yoy"`` 同比（去年同期）/ ``"mom"`` 环比（默认）。
     """
     m = cfg.metrics.get(metric_key)
     if not m or db is None:
@@ -363,12 +421,13 @@ def analyze(cfg: BusinessConfig, db: sqlite3.Connection, metric_key: str,
     asof = _now()
     cur_win = _resolve_window(current_spec, asof)
     c0, c1 = _quote(cur_win)
+    comp = comparison_mode(comparison, previous_spec, current_spec)
     if previous_spec:
         prev_win = _resolve_window(previous_spec, asof)
         prev_spec = previous_spec
     else:
-        prev_win = _previous_window(current_spec, asof)
-        prev_spec = _prev_label(current_spec, asof)
+        prev_win = _previous_window(current_spec, asof, comp)
+        prev_spec = _prev_label(current_spec, asof, comp)
     p0, p1 = _quote(prev_win)
 
     cur_total, cur_err = _scalar_checked(
@@ -380,7 +439,8 @@ def analyze(cfg: BusinessConfig, db: sqlite3.Connection, metric_key: str,
         return {"ok": False, "metric": metric_key, "metric_name": m.name,
                 "reason": f"归因查询失败：{cur_err or prev_err}",
                 "query_error": {"current": cur_err, "previous": prev_err},
-                "current_spec": current_spec, "previous_spec": prev_spec, "dims": []}
+                "current_spec": current_spec, "previous_spec": prev_spec,
+                "comparison": comp, "dims": []}
     if cur_total is None or prev_total is None:
         # "哪一期没数据"必须说清楚，否则用户只能对着"归因失败"猜。
         missing = []
@@ -388,12 +448,14 @@ def analyze(cfg: BusinessConfig, db: sqlite3.Connection, metric_key: str,
             missing.append(f"当期「{current_spec}」{cur_win[0].isoformat()}~"
                            f"{cur_win[1].isoformat()} 无数据")
         if prev_total is None:
-            missing.append(f"上期「{prev_spec}」{prev_win[0].isoformat()}~"
+            label = "去年同期" if comp == COMPARISON_YOY else "上期"
+            missing.append(f"{label}「{prev_spec}」{prev_win[0].isoformat()}~"
                            f"{prev_win[1].isoformat()} 无数据")
         hint = _window_hint(cur_win, asof) or _window_hint(prev_win, asof)
         return {"ok": False, "metric": metric_key, "metric_name": m.name,
                 "reason": "；".join(missing) or "归因查询失败（当期或上期无结果）",
                 "current_spec": current_spec, "previous_spec": prev_spec,
+                "comparison": comp,
                 "window": {"current": [cur_win[0].isoformat(), cur_win[1].isoformat()],
                            "previous": [prev_win[0].isoformat(), prev_win[1].isoformat()],
                            "asof": asof.isoformat()},
@@ -408,6 +470,7 @@ def analyze(cfg: BusinessConfig, db: sqlite3.Connection, metric_key: str,
         "current_total": cur_total, "previous_total": prev_total,
         "change": change, "change_pct": round(change_pct, 4),
         "is_abnormal": is_abnormal,
+        "comparison": comp,
         "current_spec": current_spec, "previous_spec": prev_spec,
         "dims": [], "top_contributors": [],
     }
@@ -588,7 +651,8 @@ def _additivity_check(change: float, delta: Dict) -> Dict:
 
 def drill(cfg: BusinessConfig, db: sqlite3.Connection, metric_key: str,
           current_spec: str, path: List[Dict], next_dims: Optional[List[str]] = None,
-          previous_spec: Optional[str] = None, threshold_pct: float = 0.05) -> Dict:
+          previous_spec: Optional[str] = None, threshold_pct: float = 0.05,
+          comparison: Optional[str] = None) -> Dict:
     """**逐层下钻**：沿某个维度值继续拆解，回答"为什么这个州跌了"。
 
     真实分析是一条链，而不是单点：
@@ -663,16 +727,18 @@ def drill(cfg: BusinessConfig, db: sqlite3.Connection, metric_key: str,
     asof = _now()
     cur_win = _resolve_window(current_spec, asof)
     c0, c1 = _quote(cur_win)
+    comp = comparison_mode(comparison, previous_spec, current_spec)
     if previous_spec:
         prev_win = _resolve_window(previous_spec, asof)
         prev_spec = previous_spec
     else:
-        prev_win = _previous_window(current_spec, asof)
-        prev_spec = _prev_label(current_spec, asof)
+        prev_win = _previous_window(current_spec, asof, comp)
+        prev_spec = _prev_label(current_spec, asof, comp)
     p0, p1 = _quote(prev_win)
 
     out = {
         "ok": True, "metric": metric_key, "metric_name": m.name,
+        "comparison": comp,
         "current_spec": current_spec, "previous_spec": prev_spec,
         "path": list(path or []),
         "path_desc": " → ".join(
@@ -931,7 +997,8 @@ def decide_drill(att: Dict, question: str, llm=None) -> Dict:
 
 
 def factorize(cfg: BusinessConfig, db: sqlite3.Connection, metric_key: str,
-              current_spec: str, previous_spec: Optional[str] = None) -> Dict:
+              current_spec: str, previous_spec: Optional[str] = None,
+              comparison: Optional[str] = None) -> Dict:
     """乘法因子分解：把指标变化拆给构成它的因子（如 GMV=订单量×客单价）。
 
     三部分分摊（对差异做微积分分解）：
@@ -957,12 +1024,13 @@ def factorize(cfg: BusinessConfig, db: sqlite3.Connection, metric_key: str,
     asof = _now()
     cur_win = _resolve_window(current_spec, asof)
     c0, c1 = _quote(cur_win)
+    comp = comparison_mode(comparison, previous_spec, current_spec)
     if previous_spec:
         prev_win = _resolve_window(previous_spec, asof)
         prev_spec = previous_spec
     else:
-        prev_win = _previous_window(current_spec, asof)
-        prev_spec = _prev_label(current_spec, asof)
+        prev_win = _previous_window(current_spec, asof, comp)
+        prev_spec = _prev_label(current_spec, asof, comp)
     p0, p1 = _quote(prev_win)
 
     cur_gmv = _scalar(db, f"SELECT {m.metric_expr} AS v\n{metric_source(cfg, m, [])}\n"
@@ -1011,6 +1079,8 @@ def factorize(cfg: BusinessConfig, db: sqlite3.Connection, metric_key: str,
                key=lambda t: abs(t[1]))[0] if any(changes) else "无"
     return {
         "ok": True, "metric": metric_key, "metric_name": m.name,
+        "comparison": comp,
+        "current_spec": current_spec, "previous_spec": prev_spec,
         "current_total": cur_gmv, "previous_total": prev_gmv,
         "change": round(dGmv, 4),
         "change_pct": round(dGmv / float(prev_gmv), 4) if float(prev_gmv) else 0.0,
@@ -1041,7 +1111,8 @@ def summarize(result: Dict, llm=None) -> str:
                  (f"（占波动 {abs(c.get('pct_of_change', 0)) * 100:.0f}%）"
                   if c.get("pct_of_change") else "")
                  for c in contrib[:3]]
-    base = (f"{metric_name} 当期 {cur}、上期 {prev}，"
+    base_label = "去年同期" if result.get("comparison") == COMPARISON_YOY else "上期"
+    base = (f"{metric_name} 当期 {cur}、{base_label} {prev}，"
             f"波动 {change:+.2f}（{change_pct * 100:+.1f}%）。")
     # 维度查询失败必须如实说明：否则用户会把"某维度没结果"误读成"该维度没波动"。
     errs = result.get("dim_errors") or {}
@@ -1084,11 +1155,15 @@ def notify_anomaly(cfg: BusinessConfig, result: Dict,
         share = c.get("pct_of_change")
         tail = f"（占{abs(share) * 100:.0f}%）" if share is not None else ""
         reason_lines.append(f"  - {c['desc']}{tail}")
-    reason_lines.append(f"当期范围: {result.get('current_spec')}；负责人: {owner}")
+    comp_label = "同比" if result.get("comparison") == COMPARISON_YOY else "环比"
+    reason_lines.append(f"比较口径: {comp_label}；当期范围: {result.get('current_spec')}；"
+                        f"负责人: {owner}")
 
     from sqlpa.business.hitl import enqueue
     return enqueue(
-        user_input=f"指标异常归因：{result['metric']} 波动",
+        # 工单文本带上比较口径：`hitl.verify()` 重跑时据此还原同比/环比，
+        # 否则同比工单会被按环比重跑，验证结论与报警时的口径不一致。
+        user_input=f"指标异常归因：{result['metric']} 波动（{comp_label}）",
         matched_metric=result["metric"], generated_sql="",
         reject_reason="\n".join(reason_lines), role="admin",
         path=path, owner=owner, ai_note=summary or "",

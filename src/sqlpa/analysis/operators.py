@@ -42,6 +42,7 @@ class OpContext:
     threshold_pct: float = 0.05
     question: str = ""
     dims: List[str] = field(default_factory=list)
+    comparison: Optional[str] = None   # "yoy" 同比 / "mom" 环比（默认）
 
     @property
     def allowed_dims(self) -> List[str]:
@@ -87,16 +88,19 @@ def _op_list_dims(ctx: OpContext, args: Dict) -> Dict:
 
 def _op_analyze(ctx: OpContext, args: Dict) -> Dict:
     return attribution.analyze(ctx.cfg, ctx.db, ctx.metric, current_spec=ctx.time_spec,
-                               dims=args.get("dims"), threshold_pct=ctx.threshold_pct)
+                               dims=args.get("dims"), threshold_pct=ctx.threshold_pct,
+                               comparison=ctx.comparison)
 
 
 def _op_drill(ctx: OpContext, args: Dict) -> Dict:
     return attribution.drill(ctx.cfg, ctx.db, ctx.metric, current_spec=ctx.time_spec,
-                             path=args["path"], threshold_pct=ctx.threshold_pct)
+                             path=args["path"], threshold_pct=ctx.threshold_pct,
+                             comparison=ctx.comparison)
 
 
 def _op_factorize(ctx: OpContext, args: Dict) -> Dict:
-    return attribution.factorize(ctx.cfg, ctx.db, ctx.metric, current_spec=ctx.time_spec)
+    return attribution.factorize(ctx.cfg, ctx.db, ctx.metric, current_spec=ctx.time_spec,
+                                 comparison=ctx.comparison)
 
 
 def _op_check_significance(ctx: OpContext, args: Dict) -> Dict:
@@ -115,7 +119,8 @@ def _op_check_significance(ctx: OpContext, args: Dict) -> Dict:
         return {"ok": False, "reason": "需要文件型数据库才能取日序列"}
     asof = attribution._now()
     c0, c1 = attribution._quote(attribution._resolve_window(ctx.time_spec, asof))
-    p0, p1 = attribution._quote(attribution._previous_window(ctx.time_spec, asof))
+    p0, p1 = attribution._quote(attribution._previous_window(
+        ctx.time_spec, asof, ctx.comparison or attribution.COMPARISON_MOM))
     sig = attribution.significance_test(
         attribution.daily_series(ctx.cfg, db_path, m, c0, c1),
         attribution.daily_series(ctx.cfg, db_path, m, p0, p1))

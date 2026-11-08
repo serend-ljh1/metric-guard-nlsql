@@ -192,6 +192,12 @@ def _route(question: str, cfg: BusinessConfig, llm, memory: Optional[Dict] = Non
     now_time = (next((v for ft, v in res.filters if ft == "time_range"), None)
                 if matched else None)
     time_spec = now_time or (memory.get("time_spec") if memory else None)
+    # 比较基期（同环比）：由意图层从问题原文确定性判定（"同比"/"比去年同期" → yoy）。
+    # 「同比」本身不是一个时间窗，但用户说"GMV 同比"往往省略了当期 —— 此时默认按本月，
+    # 否则路由会因为"没有时间范围"退回取数，同比语义被丢掉。
+    comparison = getattr(res, "comparison", None) if matched else None
+    if comparison == "yoy" and not time_spec:
+        time_spec = "本月"
     return {
         "route": "analyze" if (matched and time_spec) else "query_only" if matched else "unmatched",
         "matched": matched,
@@ -201,8 +207,10 @@ def _route(question: str, cfg: BusinessConfig, llm, memory: Optional[Dict] = Non
         "metric_name": cfg.metrics[metric].name if (matched and metric in cfg.metrics) else "",
         "dims": list(res.dims or []) if matched else [],
         "time_spec": time_spec,
+        "comparison": comparison,
         "method": res.method if matched else None,
         "reason": (f"命中指标「{metric}」且圈定了时间范围 → 可做波动归因分析"
+                   f"（比较口径：{'同比' if comparison == 'yoy' else '环比'}）"
                    if route_is_analyze(res, time_spec)
                    else "命中口径但未圈定时间范围 → 仅返回取数结果"
                    if matched else "未命中业务口径配置 → 无法做归因分析（缺基准口径）"),
@@ -249,6 +257,7 @@ def _confirmed_routing(spec: Dict, ctx: Dict) -> Dict:
             "resumed": False, "question": ctx["question"], "metric": spec["metric"],
             "metric_name": spec.get("metric_name") or spec["metric"],
             "dims": list(spec.get("dims") or []), "time_spec": time_spec,
+            "comparison": spec.get("comparison"),
             "method": "confirmed",
             "reason": f"口径已由用户确认：指标「{spec.get('metric_name') or spec['metric']}」",
             "confirm_id": spec.get("confirm_id"), "res": res}
@@ -663,6 +672,7 @@ def _attribution_chain(cfg: BusinessConfig, db_path: str, res, routing: Dict, ll
     _emit.agent_start("AttributionAgent", "波动归因",
                       f"对指标「{routing['metric_name']}」做按维度拆解与主因定位")
     time_spec = routing["time_spec"]
+    comparison = routing.get("comparison")
     if not time_spec:
         _emit.agent_done("AttributionAgent", {"note": "未圈定时间范围，跳过归因"})
         return {"attribution": None, "drill": None, "factor_split": None,
@@ -694,7 +704,8 @@ def _attribution_chain(cfg: BusinessConfig, db_path: str, res, routing: Dict, ll
             rejected=[{"option": d, "reason": "未入选本轮拆解维度"}
                       for d in candidate_pool if d not in dims], gate=None)
         att = attribution.analyze(cfg, _db, routing["metric"], current_spec=time_spec,
-                                  dims=dims, threshold_pct=alert_threshold_pct)
+                                  dims=dims, threshold_pct=alert_threshold_pct,
+                                  comparison=comparison)
         out["attribution"] = att
         for i, c in enumerate((att.get("top_contributors") or [])[:4]):
             _emit.agent_step("AttributionAgent", "analyze",
@@ -763,7 +774,8 @@ def _attribution_chain(cfg: BusinessConfig, db_path: str, res, routing: Dict, ll
         # 无 LLM 时 `run_plan` 立即剪枝 → 算子序列与旧线性链**逐字一致**（回退保证）。
         _plan_ctx = operators.OpContext(
             cfg=cfg, db=_db, metric=routing["metric"], time_spec=time_spec,
-            threshold_pct=alert_threshold_pct, question=question, dims=dims)
+            threshold_pct=alert_threshold_pct, question=question, dims=dims,
+            comparison=comparison)
         _plan_history: List[Dict] = [{"op": "analyze", "result": att}]
 
         def _exec_step(_step, _res):

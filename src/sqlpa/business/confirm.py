@@ -130,6 +130,9 @@ def load(cfg: BusinessConfig, confirm_id: str) -> Tuple[Optional[Dict], Optional
         "time_grain": row.get("time_grain") or None,
         "time_spec": next((v for t, v in (row.get("filters") or []) if t == "time_range"),
                           None),
+        # 比较基期不单独落库：由确认记录里的**问题原文**确定性还原
+        # （"同比/比去年同期" → yoy），避免为了一个字段改表结构。
+        "comparison": _detect_comparison(row.get("question", "")),
         "method": "confirmed",
         "confirm_id": confirm_id,
     }
@@ -144,7 +147,14 @@ def res_from_spec(spec: Dict):
     return MatchResult(matched=True, metric_key=spec["metric"],
                        metric_name=spec.get("metric_name") or spec["metric"],
                        dims=dims, filters=filters, method="confirmed",
-                       time_grain=spec.get("time_grain"))
+                       time_grain=spec.get("time_grain"),
+                       comparison=spec.get("comparison"))
+
+
+def _detect_comparison(question: str) -> Optional[str]:
+    """比较基期识别（从问题原文确定性还原，见 metric_matcher.detect_comparison）。"""
+    from .metric_matcher import detect_comparison
+    return detect_comparison(question)
 
 
 def consume(confirm_id: str, actor: str = "") -> None:

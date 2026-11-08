@@ -92,7 +92,7 @@ sqlpa/
 │   ├── eval_external_bank.py       # ★ 外部公开基准（Spider dev）：覆盖率/覆盖内正确率/拒答归因
 │   ├── eval_sandbox_external.py    # ★ 沙箱外部对抗语料：危险拦截率/只读误杀率/库不变性
 │   ├── eval_attribution.py         # ★ 归因命中率（注入式真因，Ground Truth by Construction）
-│   ├── eval_attribution_llm_baseline.py # ★ 纯 LLM 对照臂（同信息条件，防稻草人）
+│   ├── eval_attribution_llm_baseline.py # ★ 纯 LLM 对照臂（端到端：只给 schema+口径、自写 SQL；含 McNemar/bootstrap）
 │   ├── spider_probe/               # ★ 仓库内 Spider 样本语料（题面+gold SQL+库文件，供离线复现）
 │   ├── sandbox_corpus/sqli_corpus.jsonl # ★ 99 条显式来源对抗语料（76 破坏性 + 23 只读，含跨方言）
 │   └── reports/                    #   评测产物（含 external_bank_world_1.md / sandbox_external.md）

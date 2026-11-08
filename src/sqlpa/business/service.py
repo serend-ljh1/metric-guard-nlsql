@@ -253,11 +253,13 @@ def answer(question: str, cfg, sb, db_path, llm, role: str = "analyst",
         try:
             extra["metric_explain"] = governance.explain_metric(cfg, res.metric_key)
             time_spec = next((v for ft, v in res.filters if ft == "time_range"), None)
+            comparison = getattr(res, "comparison", None)
             if time_spec:
                 _db = sqlite3.connect(db_path)
                 try:
                     att = attribution.analyze(cfg, _db, res.metric_key,
-                                              current_spec=time_spec, dims=res.dims)
+                                              current_spec=time_spec, dims=res.dims,
+                                              comparison=comparison)
                     extra["attribution"] = att
                     extra["attribution_summary"] = attribution.summarize(att, llm)
                     # 多轮下钻：把"下一步可往哪拆"一并给出，供对话层直接追问
@@ -271,7 +273,7 @@ def answer(question: str, cfg, sb, db_path, llm, role: str = "analyst",
                     action = decision.get("action")
                     if action == "drill" and decision.get("path"):
                         d = attribution.drill(cfg, _db, res.metric_key, current_spec=time_spec,
-                                              path=decision["path"])
+                                              path=decision["path"], comparison=comparison)
                         extra["drill"] = d
                         extra["drill_summary"] = attribution.summarize(
                             {**d, "current_total": d.get("path_desc", ""),
@@ -280,12 +282,15 @@ def answer(question: str, cfg, sb, db_path, llm, role: str = "analyst",
                     elif action == "switch_dim" and decision.get("dim"):
                         # 贡献分散 → 主动换一个维度再拆（Agent 自主决策）
                         d = attribution.analyze(cfg, _db, res.metric_key, current_spec=time_spec,
-                                                previous_spec=None, dims=[decision["dim"]])
+                                                previous_spec=None, dims=[decision["dim"]],
+                                                comparison=comparison)
                         extra["drill"] = d
                         extra["drill_reason"] = "贡献分散，主动切换维度："
                         extra["drill_reason"] += decision.get("reason") or ""
                     elif action == "factorize":
-                        fz = attribution.factorize(cfg, _db, res.metric_key, current_spec=time_spec)
+                        fz = attribution.factorize(cfg, _db, res.metric_key,
+                                                   current_spec=time_spec,
+                                                   comparison=comparison)
                         if fz.get("ok"):
                             extra["factor_split"] = fz
                     # 注意：若本层已执行下钻，必须把建议**置空**（无进一步贡献时）而不要

@@ -33,6 +33,7 @@ class MatchResult:
     reject_reasons: List[str] = field(default_factory=list)
     raw: Dict = field(default_factory=dict)
     time_grain: Optional[str] = None  # day/week/month/quarter（仅当 dims 含 dt）
+    comparison: Optional[str] = None  # "yoy" 同比 / None 环比（默认）
 
 
 _METRIC_KW = [
@@ -614,7 +615,7 @@ def _llm_match(cfg: BusinessConfig, question: str, llm) -> Dict:
     return obj
 
 
-def match(question: str, cfg: BusinessConfig | None = None, llm=None) -> MatchResult:
+def _match_impl(question: str, cfg: BusinessConfig | None = None, llm=None) -> MatchResult:
     cfg = cfg or load_config()
     dims: List[str] = []
     filters: List[Tuple[str, object]] = []
@@ -780,3 +781,31 @@ def _derived_name(cfg: BusinessConfig, metric_key: str) -> str:
         if d.get("key") == metric_key:
             return d.get("name", metric_key)
     return metric_key
+
+
+# ---------------------------------------------------------------- 同环比识别
+
+# 只匹配**明确表达"与去年同期比较"**的短语：
+#   - "同比" / "年同比" / "YoY"
+#   - "比去年同期" / "较去年同期" / "与去年同期" / "去年同期相比"
+# 不匹配裸「去年同期」（那通常是在取数："GMV 去年同期是多少"），避免把取数误判成同比归因。
+_YOY_RE = re.compile(
+    r"同比|年同比|比(?:去年|上年)同期|较(?:去年|上年)同期|与(?:去年|上年)同期"
+    r"|(?:去年|上年)同期(?:相比|比较)|year\s*over\s*year|\byoy\b",
+    re.I)
+
+
+def detect_comparison(question: str) -> Optional[str]:
+    """从用户原话识别比较基期：``"yoy"``（同比）或 ``None``（默认环比）。"""
+    return "yoy" if _YOY_RE.search(str(question or "")) else None
+
+
+def match(question: str, cfg: BusinessConfig | None = None, llm=None) -> MatchResult:
+    """意图识别入口（对外 API）。
+
+    在原有识别结果上补一层**确定性的比较基期识别**：无论走 LLM 还是关键词路径，
+    「同比」都从问题原文判定，不依赖模型自由发挥，也不额外消耗 token。
+    """
+    res = _match_impl(question, cfg, llm)
+    res.comparison = detect_comparison(question)
+    return res

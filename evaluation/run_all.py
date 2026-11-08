@@ -20,9 +20,10 @@
                          真因假设命中 / 误否率 / 判官零 LLM —— 证明"控制面智能"不只是叙事
 
 可选第 10 条（`--llm` 才跑，需 LLM_API_KEY）：
-    attribution_llm_baseline   同一批注入真因判题上，确定性算术引擎 vs 纯 LLM 的 top@1 对照，
-                               并由此得出 llm_value（引擎相对纯 LLM 的增量）。无 Key 时**显式标注未运行**，
-                               绝不静默跳过。
+    attribution_llm_baseline   同一批注入真因判题上，确定性引擎 vs 纯 LLM 的**端到端** top@1 对照
+                               （只给问题 + schema + 口径，LLM 自己写 SQL，评测侧执行后再判分），
+                               并给出配对 McNemar / bootstrap 95% CI。无 Key 时**显式标注未运行**，
+                               绝不静默跳过。旧 `--mode table`（喂预聚合表）仅作历史基线保留。
 
 产物：
     evaluation/reports/*.json  各线明细 + overall.json（本脚本产出的总报告）
@@ -42,8 +43,9 @@ from sqlpa.config import repo_relative  # noqa: E402
 
 REPORT_DIR = Path(__file__).resolve().parent / "reports"
 
-# 需要 `--out <file>` 的脚本（其余统一用 `--report-dir <dir>`）
-_OUT_STYLE = {"decisions", "attribution_llm_baseline"}
+# 需要 `--out <file>` 的脚本（其余统一用 `--report-dir <dir>`）；
+# 值是产物文件名（不含 .json）。第 10 条默认跑端到端口径，产物名与旧 table 口径区分开。
+_OUT_STYLE = {"decisions": "decisions", "attribution_llm_baseline": "attribution_llm_e2e"}
 
 
 def _run_eval(name: str, report_dir: Path, extra: list | None = None) -> int:
@@ -51,7 +53,7 @@ def _run_eval(name: str, report_dir: Path, extra: list | None = None) -> int:
     script = Path(__file__).resolve().parent / f"eval_{name}.py"
     cmd = [sys.executable, str(script)]
     if name in _OUT_STYLE:
-        cmd += ["--out", str(report_dir / f"{name}.json")]
+        cmd += ["--out", str(report_dir / f"{_OUT_STYLE[name]}.json")]
     else:
         cmd += ["--report-dir", str(report_dir)]
     cmd += (extra or [])
@@ -281,15 +283,24 @@ def main(report_dir: Path, with_llm: bool = False) -> int:
 
     # ---- 10. 可选：确定性引擎 vs 纯 LLM ----
     if llm_baseline_ran:
-        lb = _load(report_dir, "attribution_llm_baseline")
+        lb = _load(report_dir, "attribution_llm_e2e")
         st = lb or {}
+        stats = st.get("stats") or {}
+        n = st.get("n") or 0
         overall["suites"]["attribution_llm_baseline"] = {
             "模型": st.get("model"),
-            "判题数": st.get("n", 0),
+            "对照口径": st.get("mode"),
+            "判题数": n,
             "确定性引擎 top@1": st.get("engine_top1"),
             "纯LLM top@1": st.get("llm_top1"),
             "llm_value(引擎增量)": (round((st.get("engine_top1") or 0)
                                           - (st.get("llm_top1") or 0), 4)),
+            # 端到端口径的对照臂质量与配对检验（小样本必须连同区间一起读）
+            "LLM SQL 可执行率": (round((st.get("llm_sql_ok") or 0) / n, 4) if n else None),
+            "LLM 口径正确率": (round((st.get("llm_caliber_ok") or 0) / n, 4) if n else None),
+            "LLM top@3": (round((st.get("llm_top3_hits") or 0) / n, 4) if n else None),
+            "差值bootstrap95": stats.get("diff_bootstrap95"),
+            "McNemar(exact_p)": (stats.get("mcnemar") or {}).get("exact_p"),
         }
     else:
         overall["suites"]["attribution_llm_baseline"] = {"状态": llm_baseline_note}
