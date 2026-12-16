@@ -21,8 +21,12 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
+      - name: Static check (ruff)
+        # 基础规则（E9/F63/F7/F82：语法错误、未定义名称、重复定义）——零误报门槛，配置见 pyproject.toml。
+        run: ruff check src apiroutes evaluation tools tests api.py
+
       - name: Run pytest with coverage gate
-        # 全量离线单测；覆盖率门槛锁住整体健康度（本地基线约 83%，门槛取 80% 留少量余量）。
+        # 全量离线单测；覆盖率门槛锁住整体健康度（本地基线约 88%，门槛取 80% 留少量余量）。
         # 覆盖范围：确定性核心 src/sqlpa + 路由层 apiroutes。
         run: |
           pytest tests -q \
@@ -31,9 +35,10 @@ jobs:
             --cov-fail-under=80
 
       - name: Run all offline evaluation suites
-        # 单一入口 `run_all.py` 一次跑完全部 7 条离线确定性评测线，并产出总报告 overall.json：
+        # 单一入口 `run_all.py` 一次跑完全部 9 条离线确定性评测线，并产出总报告 overall.json：
         #   1 business / 2 product / 3 decisions / 4 attribution / 5 alert_quality /
-        #   6 sandbox_external / 7 external_bank（Spider dev world_1，用仓库内样本语料）
+        #   6 sandbox_external / 7 external_bank（Spider dev world_1，用仓库内样本语料） /
+        #   8 process / 9 planning
         # 全部无需 API Key、可离线复现。
         # 未加 --llm：确定性引擎 vs 纯 LLM 的对照线需 Key，CI 中不跑（其状态会显式写入总报告）。
         run: python evaluation/run_all.py --report-dir /tmp/eval_reports

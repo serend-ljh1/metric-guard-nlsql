@@ -164,6 +164,51 @@ class FeedbackIn(BaseModel):
     comment: str = Field("", description="评论文本")
 
 
+class UserIn(BaseModel):
+    """管理员创建账号：口令需满足复杂度策略，角色只能 admin / analyst。"""
+    username: str = Field(..., description="用户名（字母/数字/点/下划线/连字符，2~32）")
+    password: str = Field(..., description="初始口令（至少 8 位且含字母与数字）")
+    role: str = Field("analyst", description="admin / analyst")
+
+
+class UserUpdateIn(BaseModel):
+    """管理员改账号：只改非空字段；不能改自己的账号，也不能拿掉最后一个 admin。"""
+    role: Optional[str] = Field(None, description="admin / analyst")
+    password: Optional[str] = Field(None, description="重置口令（同样走复杂度策略）")
+    active: Optional[bool] = Field(None, description="false = 停用（保留审计归属）")
+
+
+class DataSourceIn(BaseModel):
+    """注册一个外部业务库连接规格。
+
+    密码只写不读：列表端点只回显掩码 display()，试连端点也不回显明文。
+    `saved_id` 用于试连已保存的数据源（从注册中心加载并解密，不经过前端）。
+    """
+    id: str = Field("", description="数据源 id（留空自动生成）")
+    name: str = Field("", description="展示名")
+    kind: str = Field("", description="sqlite / mysql / postgres")
+    host: str = Field("", description="主机（mysql/postgres 必填）")
+    port: Optional[int] = Field(None, description="端口（缺省取方言默认值）")
+    user: str = Field("", description="用户名（mysql/postgres 必填）")
+    password: str = Field("", description="连接口令（只写；任何回显都掩码）")
+    database: str = Field("", description="库名，或 SQLite 文件路径")
+    timeout: float = Field(8.0, description="连接/查询超时秒数，限制在 1~30")
+    saved_id: str = Field("", description="试连已保存数据源时填其 id")
+
+
+class AnnotationIn(BaseModel):
+    """坏例人工标注：gold 由人填写，系统不根据问题文本推断。
+
+    提交后进入评测集候选池；只有 expect/metric/dims 通过登记校验才算可并入。
+    """
+    feedback_id: int = Field(..., description="被标注的 feedback id")
+    q: str = Field(..., description="问题原文（可修正）")
+    expect: str = Field(..., description="semantic / reject / out_of_scope")
+    metric: Optional[str] = Field(None, description="已登记指标 key；expect=semantic 时必填")
+    dims: List[str] = Field(default_factory=list, description="已登记维度 key 列表")
+    note: str = Field("", description="人工标注说明（为什么这个 gold 是对的）")
+
+
 class MetricIn(BaseModel):
     """指标中心：新增/更新一条指标（写操作仅 admin，公式落回 business_config.yaml）。"""
     key: str = Field(..., description="指标 key（小写字母开头）")
@@ -178,6 +223,12 @@ class MetricIn(BaseModel):
     support_dims: List[str] = Field(default_factory=list, description="支持维度")
     support_filters: List[str] = Field(default_factory=list, description="支持过滤")
     editing_key: str = Field("", description="编辑既有指标时填原 key（重命名场景）")
+    # 高级字段：指标中心此前不回显、也不接收，导致在页面里编辑一次 aov/avg_freight 等
+    # 指标就会静默丢掉 weight_metric（量价分解依赖它）或 additive（归因占比判定依赖它）。
+    # 声明为 Optional + 端点 model_dump(exclude_none=True)：老调用方不传时 payload 与从前
+    # 逐字一致，只有页面确实带回了原值才写回，不会给所有指标凭空加空字段。
+    additive: Optional[bool] = Field(None, description="是否可加（None=按表达式启发式推断）")
+    weight_metric: Optional[str] = Field(None, description="比率类指标的权重指标（分母）")
 
 
 class DimensionIn(BaseModel):
@@ -186,6 +237,7 @@ class DimensionIn(BaseModel):
     name: str = Field(..., description="维度名称")
     sql_fragment: str = Field(..., description="维度 SQL 片段")
     editing_key: str = Field("", description="编辑既有维度时填原 key")
+    labels: Optional[Dict[str, str]] = Field(None, description="维度取值业务可读名映射")
 
 
 class AliasIn(BaseModel):

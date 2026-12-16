@@ -19,7 +19,7 @@ sqlpa.business.metric_guard
 from __future__ import annotations
 
 import re
-from typing import List, Tuple
+from typing import List, Optional, Tuple
 
 from .metric_config import BusinessConfig
 

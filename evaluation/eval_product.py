@@ -64,8 +64,32 @@ def _build_llm(model: Optional[str]):
     except ImportError:  # pragma: no cover
         pass
     from sqlpa.llm.openai_compat import OpenAICompatLLM
-    m = model or os.environ.get("LLM_MODEL") or "qwen3.8-max"
+    m = model or os.environ.get("LLM_MODEL") or "deepseek-v4.1-flash-1017"
     return m, OpenAICompatLLM(model=m, temperature=0.0, model_pool=[m], max_retries=0)
+
+
+class _CountingLLM:
+    """LLM 包装器：统计真实调用次数与失败次数。
+
+    `_match_impl` 会把 LLM 调用异常降级到关键词兜底（运行时正确），但评测若只看
+    recovered 数，会把网关 403/额度耗尽误报成"LLM 识别不了"。所以在这里记账。
+    """
+
+    def __init__(self, inner):
+        self._inner = inner
+        self.calls = 0
+        self.errors: List[str] = []
+
+    def complete(self, *args, **kwargs):
+        self.calls += 1
+        try:
+            return self._inner.complete(*args, **kwargs)
+        except Exception as e:  # noqa: BLE001 - 记录后原样抛出，由编排层决定降级
+            self.errors.append(f"{type(e).__name__}: {str(e)[:160]}")
+            raise
+
+    def __getattr__(self, name):
+        return getattr(self._inner, name)
 
 
 def _require_db(db: Optional[str]) -> tuple[Optional[str], str]:
@@ -181,39 +205,65 @@ def main() -> int:
             llm_path = {"enabled": False,
                         "note": f"未运行：无法构造 LLM（{type(e).__name__}: {e}）。"}
         else:
+            baseline = _pct(n_hit_rate_ok, n_expect_semantic)
             targets = [(c, r) for c, r in zip(cases, rows)
                        if c["expect"] == "semantic" and not r["hit"]]
-            recovered: List[str] = []
-            for c, r in targets:
-                a = answer(c["q"], cfg, sb, args.db, llm=llm, role="analyst", username="eval")
-                # LLM 识别出的口径停在口径确认门（need_confirm，不自动执行）：
-                # 判"识别正确"= 指标与维度都对（这才是 LLM 路径的能力所在）。
-                ident = (bool(a.get("need_confirm"))
-                         and a.get("metric") == c.get("metric")
-                         and set((a.get("proposed") or {}).get("dims") or [])
-                         == set(c.get("dims") or []))
-                r["llm_need_confirm"] = bool(a.get("need_confirm"))
-                r["llm_identified"] = ident
-                r["llm_metric"] = a.get("metric")
-                if ident:
-                    recovered.append(c["q"])
-            baseline = _pct(n_hit_rate_ok, n_expect_semantic)
-            llm_path = {
-                "enabled": True, "model": model,
-                "baseline_in_scope_hit_rate": baseline,
-                "llm_in_scope_hit_rate": _pct(n_hit_rate_ok + len(recovered), n_expect_semantic),
-                "offline_hits": n_hit_rate_ok,
-                "misses_rerun": len(targets),
-                "recovered": len(recovered),
-                "recovered_questions": recovered,
-                "llm_calls": len(targets),
-                "note": ("LLM 仅对离线未命中的口径内问题补跑（成本控制）：LLM 识别出的口径停在"
-                         "口径确认门（need_confirm，不自动执行），故这里度量的是'LLM 能否把长尾问法"
-                         "识别到正确口径'，不是端到端执行率。"),
-            }
-            print(f"\n[LLM 路径对照] 模型={model}  口径内离线命中 {n_hit_rate_ok}/{n_expect_semantic} "
-                  f"→ 回收 {len(recovered)}/{len(targets)} 条未命中 → "
-                  f"LLM 识别口径率 {llm_path['llm_in_scope_hit_rate']:.1%}")
+            if not targets:
+                # 离线已无未命中的口径内问题 → 没有可回收对象，不调用 LLM（零 token）
+                llm_path = {
+                    "enabled": False, "model": model,
+                    "baseline_in_scope_hit_rate": baseline,
+                    "llm_in_scope_hit_rate": baseline,
+                    "offline_hits": n_hit_rate_ok,
+                    "misses_rerun": 0, "recovered": 0,
+                    "recovered_questions": [], "llm_calls": 0,
+                    "note": ("无离线未命中的口径内问题（0 条），无需 LLM 路径回收对照；"
+                             "未调用 LLM（零 token）。"),
+                }
+            else:
+                tracker = _CountingLLM(llm)
+                recovered: List[str] = []
+                for c, r in targets:
+                    a = answer(c["q"], cfg, sb, args.db, llm=tracker,
+                               role="analyst", username="eval")
+                    # LLM 识别出的口径停在口径确认门（need_confirm，不自动执行）：
+                    # 判"识别正确"= 指标与维度都对（这才是 LLM 路径的能力所在）。
+                    ident = (bool(a.get("need_confirm"))
+                             and a.get("metric") == c.get("metric")
+                             and set((a.get("proposed") or {}).get("dims") or [])
+                             == set(c.get("dims") or []))
+                    r["llm_need_confirm"] = bool(a.get("need_confirm"))
+                    r["llm_identified"] = ident
+                    r["llm_metric"] = a.get("metric")
+                    if ident:
+                        recovered.append(c["q"])
+                note = ("LLM 仅对离线未命中的口径内问题补跑（成本控制）：LLM 识别出的口径停在"
+                        "口径确认门（need_confirm，不自动执行），故这里度量的是'LLM 能否把长尾问法"
+                        "识别到正确口径'，不是端到端执行率。")
+                if tracker.errors:
+                    # 编排层会把 LLM 调用异常降级为关键词兜底；若评测层不记录失败，
+                    # 网关 403/额度耗尽会被误读成"LLM 识别不了"——必须如实标注本次对照无效。
+                    note += (f" ⚠ 本次 LLM 调用失败 {len(tracker.errors)}/{tracker.calls} 次"
+                             f"（示例：{tracker.errors[0]}）——失败被运行时降级为关键词兜底，"
+                             "recovered 不代表 LLM 识别能力。")
+                llm_path = {
+                    "enabled": True, "model": model,
+                    "baseline_in_scope_hit_rate": baseline,
+                    "llm_in_scope_hit_rate": _pct(n_hit_rate_ok + len(recovered), n_expect_semantic),
+                    "offline_hits": n_hit_rate_ok,
+                    "misses_rerun": len(targets),
+                    "recovered": len(recovered),
+                    "recovered_questions": recovered,
+                    "llm_calls": tracker.calls,
+                    "llm_call_failures": len(tracker.errors),
+                    "valid": len(tracker.errors) < tracker.calls,
+                    "note": note,
+                }
+                print(f"\n[LLM 路径对照] 模型={model}  口径内离线命中 {n_hit_rate_ok}/{n_expect_semantic} "
+                      f"→ 回收 {len(recovered)}/{len(targets)} 条未命中 → "
+                      f"LLM 识别口径率 {llm_path['llm_in_scope_hit_rate']:.1%}"
+                      + (f"  ⚠ LLM 调用失败 {len(tracker.errors)}/{tracker.calls} 次"
+                         if tracker.errors else ""))
 
     total = len(cases)
     n_out_of_scope = sum(1 for c in cases if c["expect"] == "out_of_scope")

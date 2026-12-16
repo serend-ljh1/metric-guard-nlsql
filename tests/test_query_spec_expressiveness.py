@@ -270,8 +270,174 @@ def test_negation_without_declared_variant_refuses():
     assert "否定" in "".join(r.reject_reasons)
 
 
+def test_anot_a_interrogative_is_not_a_negation_cue():
+    """正反问「有没有 / 是不是」不是否定语义，守卫不能误伤长尾口语句式。
+
+    回归背景：`客单价最近7天有没有下降` 等 3 条题曾被 `不是|没有` 守卫整句拒绝，
+    属于把 A-not-A 疑问误判成否定；修法是去掉「前面是 是/有」的匹配，而不是放宽真否定。
+    """
+    assert mm._unconsumed_reason("客单价最近7天有没有下降", []) == ""
+    assert mm._unconsumed_reason("订单数是不是下降了", []) == ""
+    assert mm._unconsumed_reason("有没有哪个州的订单数特别少", []) == ""
+    # 真正的否定仍必须拦下（不能变成“见到就放行”）
+    assert mm._unconsumed_reason("不是官方的语言有多少", []) == "否定/排除语义"
+    assert mm._unconsumed_reason("没有订单的州有几个", []) == "否定/排除语义"
+
+
 def test_cross_metric_having_is_refused():
     """组内筛选与返回指标不是同一个 → 拒答（否则筛选错位）。"""
     c = _cfg()
     r = mm.match("how many singers and how many concerts per singer with more than 2 concerts", c)
     assert r.matched is False
+
+
+# ---------------------------------------------------------------- A2：多指标 / 跨指标 HAVING
+# 换域验证：下面用**另一个独立域**（singer/concert）重跑同一套能力，
+# 证明新算子是通用机制，不是只对 Spider world_1 那 120 题生效。
+
+def _cfg_multi() -> BusinessConfig:
+    """第二个域：显式开启多指标 + 登记一条跨指标 HAVING 规则，并补同源指标。"""
+    c = _cfg()
+    c.metrics["concert_year_max"] = Metric(
+        key="concert_year_max", name="最近演出年份", desc="", metric_expr="MAX(c.year)",
+        from_clause="FROM singer s",
+        join_clause="JOIN concert c ON c.singer_id=s.singer_id",
+        where_core="1=1", support_dims=["name"], support_filters=["year"])
+    c.metrics["singer_country_count"] = Metric(
+        key="singer_country_count", name="歌手国籍数", desc="",
+        metric_expr="COUNT(DISTINCT s.country)", from_clause="FROM singer s",
+        join_clause="", where_core="1=1",
+        support_dims=["country"], support_filters=["country"])
+    c.matcher_keywords = dict(c.matcher_keywords)
+    c.matcher_keywords["multi_metric"] = {"enabled": True}
+    c.matcher_keywords["cross_metric_having"] = {"rules": [
+        {"when": ["recent year"], "return_metrics": ["concert_count"],
+         "having_metric": "concert_year_max", "entity_dim": "name"},
+    ]}
+    return c
+
+
+def test_multi_metric_compiles_in_config_order():
+    """输出列顺序＝配置登记顺序，与题面并列顺序解耦（确定性、可审计）。"""
+    c = _cfg_multi()
+    cq = compile_spec(c, QuerySpec(metric="concert_count",
+                                   metrics=["concert_year_max", "concert_count"],
+                                   dims=["name"]))
+    assert cq.metric_keys == ["concert_count", "concert_year_max"]
+    flat = " ".join(cq.sql.split())
+    assert "COUNT(*) AS concert_count, MAX(c.year) AS concert_year_max" in flat
+    # 每列的配置原式都要暴露出来，供取数链逐列跑公式护栏
+    assert cq.to_dict()["metric_exprs"] == {
+        "concert_count": "COUNT(*)", "concert_year_max": "MAX(c.year)"}
+
+
+def test_multi_metric_end_to_end_in_second_domain(mini_db):
+    """端到端：多指标 SQL 与手写 SQL 行集完全一致（第二个域，非 world_1）。"""
+    c = _cfg_multi()
+    cq = compile_spec(c, QuerySpec(metric="concert_count",
+                                   metrics=["concert_count", "concert_year_max"],
+                                   dims=["name"], filters=[("year", 2024)]))
+    conn = sqlite3.connect(mini_db)
+    try:
+        got = conn.execute(cq.sql).fetchall()
+        want = conn.execute(
+            "SELECT COUNT(*), MAX(c.year), s.name FROM singer s "
+            "JOIN concert c ON c.singer_id=s.singer_id WHERE c.year = 2024 "
+            "GROUP BY s.name").fetchall()
+    finally:
+        conn.close()
+    assert sorted(got) == sorted(want)
+
+
+def test_multi_metric_rejects_different_context():
+    """JOIN/主表/行级口径不同源 → 编译期拒绝（否则某指标会被额外 JOIN 放大）。"""
+    c = _cfg_multi()
+    with pytest.raises(CompileError, match="不同源"):
+        compile_spec(c, QuerySpec(metric="singer_count",
+                                  metrics=["singer_count", "concert_count"]))
+
+
+def test_multi_metric_fail_closed_on_unknown_derived_and_top():
+    """未登记指标 / 派生指标 / top 取前 N 一律拒绝，不返回半个或存疑的答案。"""
+    c = _cfg_multi()
+    for spec in (
+        QuerySpec(metric="singer_count", metrics=["singer_count", "not_registered"]),
+        QuerySpec(metric="singer_count",
+                  metrics=["singer_count", "ratio@singer_count/concert_count"]),
+        QuerySpec(metric="singer_count", metrics=["singer_count", "singer_country_count"],
+                  top=3),
+    ):
+        with pytest.raises(CompileError):
+            compile_spec(c, spec)
+
+
+def test_multi_metric_disabled_by_default():
+    """未声明 `multi_metric.enabled` 的域 → 并列指标仍拒答（默认关，零回归）。"""
+    c = _cfg()
+    r = mm.match("how many singers and how many concerts", c)
+    assert r.matched is False and "并列了多个指标" in "".join(r.reject_reasons)
+
+
+def test_multi_metric_enabled_in_second_domain():
+    """第二个域显式开启 → 意图层放行并带出 metrics（换域证据）。"""
+    c = _cfg_multi()
+    r = mm.match("how many singers and how many concerts", c)
+    assert r.matched is True
+    assert r.metrics == ["singer_count", "concert_count"]
+
+
+def test_multi_metric_column_order_conflict_refused():
+    """题面并列顺序与登记顺序冲突 → fail-closed 拒答，不返回列序存疑的结果。"""
+    c = _cfg_multi()
+    r = mm.match("how many concerts and how many singers", c)
+    assert r.matched is False and "列顺序" in "".join(r.reject_reasons)
+
+
+def test_cross_metric_having_uses_registered_expr():
+    """HAVING 表达式只能来自已登记指标的配置原式，规格里只出现 key。"""
+    c = _cfg_multi()
+    cq = compile_spec(c, QuerySpec(metric="concert_count", dims=["name"],
+                                   having=[("gt", 2023)],
+                                   having_metric="concert_year_max"))
+    assert "HAVING MAX(c.year) > 2023" in " ".join(cq.sql.split())
+    # 不是把 HAVING 错加到返回指标上
+    assert "HAVING COUNT(*) > 2023" not in " ".join(cq.sql.split())
+
+
+def test_cross_metric_having_end_to_end_in_second_domain(mini_db):
+    """端到端：返回 COUNT(*)、按 MAX(c.year) 筛组，与手写 SQL 一致。"""
+    c = _cfg_multi()
+    cq = compile_spec(c, QuerySpec(metric="concert_count", dims=["name"],
+                                   having=[("gt", 2023)],
+                                   having_metric="concert_year_max"))
+    conn = sqlite3.connect(mini_db)
+    try:
+        got = conn.execute(cq.sql).fetchall()
+        want = conn.execute(
+            "SELECT COUNT(*), s.name FROM singer s "
+            "JOIN concert c ON c.singer_id=s.singer_id GROUP BY s.name "
+            "HAVING MAX(c.year) > 2023").fetchall()
+    finally:
+        conn.close()
+    assert sorted(got) == sorted(want)
+
+
+def test_cross_metric_having_rejects_unknown_and_extra_join():
+    """指向未登记指标 → 拒绝；指向需要额外 JOIN 的指标 → 拒绝（防聚合值放大）。"""
+    c = _cfg_multi()
+    with pytest.raises(CompileError, match="未知 HAVING 指标"):
+        compile_spec(c, QuerySpec(metric="concert_count", dims=["name"],
+                                  having=[("gt", 1)], having_metric="nope"))
+    with pytest.raises(CompileError, match="额外 JOIN"):
+        compile_spec(c, QuerySpec(metric="singer_count", dims=["country"],
+                                  having=[("gt", 2023)],
+                                  having_metric="concert_year_max"))
+
+
+def test_cross_metric_having_unmapped_sentence_still_refuses():
+    """即便该域开启了多指标，**未登记映射**的跨指标 HAVING 句式仍拒答。"""
+    c = _cfg_multi()
+    r = mm.match("how many singers and how many concerts per singer with more than 2 concerts", c)
+    assert r.matched is False
+    assert "不是同一个" in "".join(r.reject_reasons)
+

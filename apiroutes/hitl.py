@@ -91,8 +91,12 @@ def api_hitl_verify(record_id: str, x_api_token: Optional[str] = Header(default=
         raise HTTPException(status_code=403, detail="重跑验证需要 admin 权限")
     from sqlpa.business import hitl
     _bind_asof()
-    out = hitl.verify(record_id, _cfg(), sqlite3.connect(_db_path()), _db_path(),
-                      actor=f"api:{ident['username']}")
+    con = sqlite3.connect(_db_path())
+    try:
+        out = hitl.verify(record_id, _cfg(), con, _db_path(),
+                          actor=f"api:{ident['username']}")
+    finally:
+        con.close()
     if not out.get("ok"):
         raise HTTPException(status_code=400, detail=out.get("reason", "重跑验证失败"))
     return out

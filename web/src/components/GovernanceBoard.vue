@@ -198,21 +198,21 @@ onMounted(load)
 .gov { margin-top: 16px; }
 .gov-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .gov-actions { display: flex; gap: 8px; }
-.gov h2 { margin: 0; font-size: 18px; color: var(--brand-2); }
+.gov h2 { margin: 0; font-size: 18px; font-weight: 650; color: var(--text); }
 .grid { margin-top: 16px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
 @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
 .box { background: var(--surface-muted); border: 1px solid var(--border); border-radius: 12px;
        padding: 14px; }
 .box h3 { margin: 0 0 10px; font-size: 15px; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
-.pill { font-size: 12px; padding: 3px 8px; border-radius: 999px; background: #7c6bff22;
+.pill { font-size: 12px; padding: 3px 8px; border-radius: 999px; background: var(--brand-soft);
         color: var(--brand-2); }
 .list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px;
         max-height: 220px; overflow-y: auto; }
 .list li { font-size: 13px; }
-.ty { font-size: 11px; padding: 2px 7px; border-radius: 6px; background: #22d3ee22;
+.ty { font-size: 11px; padding: 2px 7px; border-radius: 6px; background: var(--accent-soft);
       color: var(--brand-2); margin-left: 6px; }
-.ty.warn { background: #fbbf2422; color: #fbbf24; }
+.ty.warn { background: var(--warn-soft); color: var(--warn); }
 .muted { color: var(--text-muted); font-size: 12px; margin-top: 2px; }
 .empty { color: var(--text-muted); font-size: 13px; }
 .err { color: var(--danger); font-size: 13px; margin: 8px 0 0; }

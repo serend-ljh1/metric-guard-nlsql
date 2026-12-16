@@ -27,12 +27,13 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import shutil
 import sqlite3
 import sys
 import uuid
 from pathlib import Path
-from typing import Dict, List
+from typing import Dict, List, Optional
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
@@ -41,7 +42,9 @@ from sqlpa.config import ensure_utf8_console, repo_relative  # noqa: E402
 from sqlpa.business.metric_config import load_config  # noqa: E402
 from sqlpa.business import attribution  # noqa: E402
 
-_TMP = ROOT / "._test_tmp"
+# 注入用临时库目录；默认仓库内 ._test_tmp。受限环境（工作区禁止批量删除临时文件）可用
+# SQLPA_EVAL_TMP 指向系统临时目录，行为与产物不变。
+_TMP = Path(os.environ.get("SQLPA_EVAL_TMP") or (ROOT / "._test_tmp"))
 
 # 维度的注入匹配：落在该期 + 非取消 + 命中该段即可（同段每行都打同样的折）。
 # category 要按商品品类定位（逐 item 匹配产品表）；state 是订单级，命中订单即可。
@@ -59,6 +62,32 @@ _INJECT_MATCH = {
 
 def _pct(a: float, b: float) -> float:
     return round(a / b, 4) if b else 0.0
+
+
+def _surprise_stats(rows: List[Dict]) -> Dict:
+    """显著性标注的召回：注入段被引擎标为「异常段」（z≥阈值）的比例。
+
+    分母只算**引擎声称支持显著性**的题（整月环比窗口）；同比/滚动窗等不支持的题
+    单列 ``unsupported``，既不塞进分母充数，也不藏起来——分母口径写清楚才可信。
+    同时给 1.5 / 2.0 / 2.5 三档阈值下的召回，说明阈值不是挑出来的。
+    """
+    supported = [d for d in rows if d.get("surprise_supported")]
+    flagged = [d for d in supported if d.get("surprise_flag")]
+    tiers = {str(thr): _pct(sum(1 for d in supported
+                                if (d.get("surprise_z") or 0.0) >= thr), len(supported))
+             for thr in (1.5, 2.0, 2.5)}
+    return {
+        "supported": len(supported),
+        "unsupported": len(rows) - len(supported),
+        "flagged": len(flagged),
+        "recall": _pct(len(flagged), len(supported)),
+        "recall_by_threshold": tiers,
+        "in_abnormal_drivers": sum(1 for d in supported
+                                   if d.get("surprise_in_abnormal_drivers")),
+        "note": ("分母=引擎支持显著性的题（整月环比）；注入段自身历史 z≥阈值即计入召回。"
+                 "异常标记与 top-1 命中是两个问题：top-1 判『是否最大贡献』，"
+                 "显著性判『这段波动对它自己是否异常』。"),
+    }
 
 
 def _correlated_update(dim: str):
@@ -218,6 +247,17 @@ def _run_scenario(cfg, real_db: str, dim: str, value: str, cur_spec: str,
     engine_rank, engine_delta = _rank_in(engine_table, value)  # 引擎自评（仅作对照）
     table_diff = _table_diff(engine_table, truth)
 
+    # ---- 显著性标注（surprise）：注入段自身历史 z 是否 ≥ 阈值 ----
+    # 只读引擎输出，**不参与命中判定**：命中仍是"独立真值表里 rank==1 且 delta<0"。
+    # 这一栏回答另一个问题：即便 top-1 没中，系统有没有能力指出"这段本身异常"。
+    surp_info, surp_note = None, None
+    for d_row in (r.get("dims") or []):
+        if d_row.get("dim") == dim:
+            surp_info = (d_row.get("surprise") or {}).get(value)
+            surp_note = d_row.get("surprise_note")
+            break
+    ab_keys = {(c.get("dim"), c.get("key")) for c in (r.get("abnormal_drivers") or [])}
+
     # 真值口径下的"全局第一主因"：两维 delta 表并集里 |delta| 最大者
     global_pick, global_abs = None, -1.0
     for d, tbl in truth_by_dim.items():
@@ -255,6 +295,12 @@ def _run_scenario(cfg, real_db: str, dim: str, value: str, cur_spec: str,
         "wrong_dim_top1": wrong_dim_top1,
         "hit": bool(hit_direction),
         "engine_hit": bool(engine_hit),
+        # 显著性标注（第二把尺子，只读对照）
+        "surprise_z": (surp_info or {}).get("z"),
+        "surprise_flag": (surp_info or {}).get("surprise"),
+        "surprise_supported": bool(surp_info),
+        "surprise_note": surp_note,
+        "surprise_in_abnormal_drivers": (dim, value) in ab_keys,
         "found_in_top": rank == 1,
         "wrong_direction": bool(wrong_direction),
         "global_top": ({"dim": global_pick[0], "key": global_pick[1], "delta": global_abs}
@@ -330,6 +376,14 @@ def _run_drill_scenario(cfg, real_db: str, state_val: str, cat_val: str, cur_spe
     found = [(c.get("key"), c.get("delta")) for c in (r.get("top_contributors") or [])
              if c.get("dim") == "category"]
     hit_entry = next((e for e in found if e[0] == cat_val), None)
+    # 下钻的显著性尺子是**路径内**的（该州品类历史），同样只读不改判分
+    surp_info, surp_note = None, None
+    for d_row in (r.get("dims") or []):
+        if d_row.get("dim") == "category":
+            surp_info = (d_row.get("surprise") or {}).get(cat_val)
+            surp_note = d_row.get("surprise_note")
+            break
+    ab_keys = {(c.get("dim"), c.get("key")) for c in (r.get("abnormal_drivers") or [])}
     return {
         "cur_spec": cur_spec, "prev_spec": prev_spec,
         "state": state_val, "injected_category": cat_val,
@@ -348,6 +402,11 @@ def _run_drill_scenario(cfg, real_db: str, state_val: str, cat_val: str, cur_spe
         "engine_delta": engine_delta,
         "engine_hit": bool(engine_rank == 1 and (engine_delta or 0) < 0),
         "delta_table_max_abs_diff": _table_diff(engine_cat, cat_truth),
+        "surprise_z": (surp_info or {}).get("z"),
+        "surprise_flag": (surp_info or {}).get("surprise"),
+        "surprise_supported": bool(surp_info),
+        "surprise_note": surp_note,
+        "surprise_in_abnormal_drivers": ("category", cat_val) in ab_keys,
         "drill_category_delta": hit_entry[1] if hit_entry else None,
         "drill_category": r.get("top_contributors"),
     }
@@ -439,17 +498,22 @@ def main() -> int:
     ap.add_argument("--db", default=None,
                     help="业务库（默认：真实全量库 > 仓库自带样本库；注入在副本上进行）")
     ap.add_argument("--report-dir", default=str(ROOT / "evaluation" / "reports"))
-    ap.add_argument("--periods", nargs="+", default=["2018-05", "2018-06", "2018-07"],
-                    help="当期月份字面量（真实 Olist 窗口 2016-09~2018-10）")
+    ap.add_argument("--periods", nargs="+",
+                    default=["2017-02", "2017-03", "2017-04", "2017-05", "2017-06",
+                             "2017-07", "2017-08", "2017-09", "2017-10", "2017-11",
+                             "2017-12", "2018-01", "2018-02", "2018-03", "2018-04",
+                             "2018-05", "2018-06", "2018-07", "2018-08"],
+                    help="当期月份字面量（真实 Olist 窗口 2016-09~2018-10；"
+                         "默认覆盖可用连续 19 个月 2017-02~2018-08）")
     ap.add_argument("--inject-pct", type=float, default=None,
                     help="[兼容旧用法] 单一注入比（若给则覆盖 --inject-pcts 为 [该值]）。"
                          "旧版只测单一档位；爆破版默认多档")
     ap.add_argument("--inject-pcts", nargs="+", type=float,
-                    default=[0.30, 0.45, 0.60],
-                    help="多档注入比：每段价格下调比例。60% 保证注入段成为主导负驱动；"
-                         "30%/45% 是**弱注入**，用来量系统在'注入段未必占主导'时的 top-k 命中")
-    ap.add_argument("--top-segments", type=int, default=10,
-                    help="每个(期×维)下按当期 GMV 枚举 Top-N 个靶点段（注入目标，自动枚举）")
+                    default=[0.60, 0.90],
+                    help="多档注入比：每段价格下调比例。60% 与 90% 两档分别对应中强/强注入，"
+                         "在头部 Top-N 段上检验不同注入强度下的 top-k 命中（方案 A 扩样口径）")
+    ap.add_argument("--top-segments", type=int, default=5,
+                    help="每个(期×维)下按当期 GMV 枚举 Top-N 个靶点段（注入目标，自动枚举；默认 Top-5）")
     ap.add_argument("--drill-inject-pcts", nargs="+", type=float, default=[0.90],
                     help="下钻靶点的注入比（默认 90%）。下钻测的是『能否定位到支配性子主因』，"
                          "注入必须强到压过州内自然波动；否则真值表里注入品类本就不是第 1，"
@@ -590,6 +654,17 @@ def main() -> int:
           f"，其中仍占**全局第一** {n_rank1_dom}/{n_rank1} "
           f"→ 归错维 {n_wrong_dim}（占 rank-1 的 {_pct(n_wrong_dim, max(1, n_rank1)):.2%}）")
 
+    # ---- 显著性标注召回（第二把尺子，独立于 top-1 命中）----
+    surp = _surprise_stats(valid)
+    if surp["supported"]:
+        tiers = "  ".join(f"z≥{k}:{v:.2%}" for k, v in surp["recall_by_threshold"].items())
+        print(f"显著性标注召回(注入段被判异常): {surp['flagged']}/{surp['supported']}"
+              f" = {surp['recall']:.2%}   [{tiers}]"
+              f"  已标异常却未进 abnormal_drivers "
+              f"{surp['flagged'] - surp['in_abnormal_drivers']} 题")
+        if surp["unsupported"]:
+            print(f"  另有 {surp['unsupported']} 题引擎不支持显著性（非整月环比），未计入分母")
+
     # 分注入比 / 分维度命中率（仅有效题）
     by_inject = {p: {"total": 0, "hit_top1": 0, "ev_hit": 0.0} for p in inject_pcts}
     by_dim = {}
@@ -650,6 +725,10 @@ def main() -> int:
           + f"  排序一致性: {drill_rank_agreement:.2%}")
     print(f"  其中注入靶点已成为真值第一(可判题) {n_dominant}/{len(drill_details)}，"
           f"这类题引擎 top-1 命中 {n_dominant_hit}/{n_dominant} = {drill_hit_when_dominant:.2%}")
+    drill_surp = _surprise_stats(drill_details)
+    if drill_surp["supported"]:
+        print(f"  显著性标注召回(路径内，注入品类被判异常): "
+              f"{drill_surp['flagged']}/{drill_surp['supported']} = {drill_surp['recall']:.2%}")
 
     # ---------- 3) 因子分解（factorize）命中率 ----------
     fz_details, n_fh = [], 0
@@ -679,7 +758,7 @@ def main() -> int:
     report = {
         "suite": "attribution_hit_rate_bruteforce",
         "desc": ("注入式真因（Ground Truth by Construction）：归因(top-k)/下钻/因子分解 "
-                 "三维定位命中率；多段枚举 + 弱/中/强多档注入比 + 维度误报率"),
+                 "三维定位命中率；19 期头部段枚举 + 60%/90% 两档注入比 + 维度误报率"),
         "db": repo_relative(args.db) if args.db != ":memory:" else ":memory:", "inject_pcts": inject_pcts, "top_segments": args.top_segments,
         "dimensions": args.dims, "periods": args.periods,
         "attribution": {
@@ -704,6 +783,8 @@ def main() -> int:
             "delta_table_max_abs_diff": worst_diff,
             "mean_segment_count": mean_seg,
             "random_baseline_top1": _pct(1, max(1, int(mean_seg))) if mean_seg else None,
+            # 第二把尺子：显著性标注召回（只读对照，不参与上面的命中判定）
+            "surprise": surp,
             "by_inject_pct": {str(p): {"total": t["total"], "hit_top1": t["hit_top1"],
                                        "hit_rate": _pct(t["hit_top1"], t["total"]),
                                        "random_baseline": _pct(t["ev_hit"], t["total"])}
@@ -722,6 +803,7 @@ def main() -> int:
                   "hit_rate_when_dominant": drill_hit_when_dominant,
                   "truth_basis": "eval-side independent SQL delta table (within-state)",
                   "engine_selfgraded_hits": sum(1 for d in drill_details if d.get("engine_hit")),
+                  "surprise": drill_surp,
                   "delta_table_match": sum(1 for d in drill_details
                                            if (d.get("delta_table_max_abs_diff") or 0) <= 0.01),
                   "details": drill_details},

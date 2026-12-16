@@ -70,6 +70,13 @@ class QuerySpec:
     # 对本指标自身表达式施加的聚合后过滤（HAVING），如"语言数 > 2"的每组筛选。
     # 元素为 (算子名, 值)，算子同样取配置白名单（`metric_ops`）。
     having: List[Tuple[str, object]] = field(default_factory=list)
+    # 多指标并列：意图层按**题面并列顺序**给出全部已登记指标 key；编译器按
+    # **配置登记顺序**输出列（确定性、与措辞解耦，避免"列序由模型/问句决定"）。
+    # 单指标时留空即可（向后兼容）；含 derived（ratio@/share@）一律拒绝。
+    metrics: List[str] = field(default_factory=list)
+    # 跨指标 HAVING：组内筛选作用在**另一个已登记指标**上（如返回总人口、
+    # 但按平均寿命 > 72 筛组）。只能填 cfg.metrics 里的 key，表达式由配置给出。
+    having_metric: Optional[str] = None
 
 
 @dataclass
@@ -86,14 +93,22 @@ class CompiledQuery:
     certified: bool = True          # 口径来自配置 → 已认证
     owner: str = ""
     version: str = ""
+    # 多指标编译：输出列顺序（按配置登记顺序）与每个 key 的**配置原式**。
+    # 供取数链对每一列逐列跑公式护栏，而不是只校验第一列。
+    metric_keys: List[str] = field(default_factory=list)
+    metric_exprs: Dict[str, str] = field(default_factory=dict)
 
     def to_dict(self) -> Dict:
-        return {
+        out = {
             "sql": self.sql, "metric": self.metric_key, "metric_name": self.metric_name,
             "metric_expr": self.metric_expr, "dims": self.dims, "filters": self.filters,
             "sources": self.sources, "derived": self.derived,
             "certified": self.certified, "owner": self.owner, "version": self.version,
         }
+        if self.metric_keys:
+            out["metric_keys"] = self.metric_keys
+            out["metric_exprs"] = self.metric_exprs
+        return out
 
 
 # ---------------------------------------------------------------- 基础工具
@@ -325,6 +340,106 @@ def _apply_row_filters(join_sql: str, from_clause: str,
     return clauses
 
 
+# ---------------------------------------------------------------- 多指标 / 跨指标 HAVING
+
+def _context_fp(cfg: BusinessConfig, m: Metric, dim_keys: Sequence[str],
+                filter_types: Sequence[str]) -> Tuple[str, str, str]:
+    """指标查询上下文指纹：主表 / 行级口径 / 注入后的 JOIN。
+
+    多个指标合并进同一条 SELECT 时，只要其中一个需要额外 JOIN，合并后的 JOIN
+    会把**其它**指标的行数放大（例：人口合计与语言种数同桌，后者需 countrylanguage），
+    SUM(Population) 被语言条数乘一遍 —— 编译成功、执行成功、数字错。
+    这类口径漂移必须拦在编译期，而不是等用户拿到错误数字。
+    """
+    join_sql = _inject(cfg, m, dim_keys, filter_types)
+    return (m.from_clause.strip(), (m.where_core or "1=1").strip(),
+            re.sub(r"\s+", " ", join_sql or "").strip().lower())
+
+
+def _having_metric_expr(cfg: BusinessConfig, spec: QuerySpec, primary: Metric,
+                        primary_ctx: Tuple[str, str, str]) -> str:
+    """跨指标 HAVING 的表达式只能来自**已登记指标**，且不得引入主查询没有的 JOIN。
+
+    单指标形态下 HAVING 作用于 `primary.metric_expr`；指定 `having_metric` 时改为
+    作用于另一个已登记指标的 `metric_expr`（如返回总人口、按平均寿命筛组）。
+    表达式永远从配置读取，规格里只出现指标 key —— 与算子白名单同一套安全模型。
+    """
+    if not spec.having_metric:
+        return primary.metric_expr
+    hm = cfg.metrics.get(spec.having_metric)
+    if not hm:
+        raise CompileError(
+            f"未知 HAVING 指标「{spec.having_metric}」：只能填语义层已登记的指标 key，"
+            "不能把任意表达式送进查询")
+    h_own_join = re.sub(r"\s+", " ", _inject(cfg, hm, [], []) or "").strip().lower()
+    if (hm.from_clause.strip() != primary_ctx[0]
+            or (hm.where_core or "1=1").strip() != primary_ctx[1]):
+        raise CompileError(
+            f"HAVING 指标「{hm.key}」与主指标「{primary.key}」的主表/行级口径不同源，"
+            "无法在同一查询内做组内筛选")
+    if h_own_join and h_own_join != primary_ctx[2]:
+        raise CompileError(
+            f"HAVING 指标「{hm.key}」需要额外 JOIN，但主指标查询里没有；"
+            "合并会放大主指标的聚合值，拒绝")
+    return hm.metric_expr
+
+
+def _compile_multi(cfg: BusinessConfig, spec: QuerySpec,
+                   row_filters: Sequence[str], keys: List[str]) -> CompiledQuery:
+    """多指标并列编译：一条 SELECT 返回多个**已认证**指标，共享维度/过滤/JOIN 上下文。
+
+    输出列顺序＝指标在 `cfg.metrics` 中的**登记顺序**（确定性、与题面措辞解耦），
+    后面跟维度列；`CompiledQuery.metric_exprs` 落每列的配置原式，供取数链逐列验口径。
+    """
+    unknown = [k for k in keys if k not in cfg.metrics]
+    if unknown:
+        raise CompileError(f"多指标并列含未登记指标 {unknown}：拒绝回答，不返回半个答案")
+    if any(parse_derived(k) for k in keys):
+        raise CompileError("多指标并列暂不支持派生指标（ratio@/share@）")
+    if spec.top:
+        raise CompileError("多指标并列不支持 top 取前 N（没有唯一排序口径）")
+
+    order = [k for k in cfg.metrics if k in keys]
+    ms = [cfg.metrics[k] for k in order]
+
+    dim_keys = [d for d in (spec.dims or []) if d in cfg.dimensions]
+    if len(dim_keys) != len(spec.dims or []):
+        raise CompileError(
+            f"未知维度: {[d for d in (spec.dims or []) if d not in cfg.dimensions]}")
+    filter_types = [ft for ft, _v in (spec.filters or [])]
+    ctxs = [_context_fp(cfg, m, dim_keys, filter_types) for m in ms]
+    if len(set(ctxs)) > 1:
+        raise CompileError(
+            "多指标并列的查询上下文不同源（主表 / 行级口径 / JOIN 不一致）："
+            "合并到同一条 SELECT 会让某个指标被额外 JOIN 放大，拒绝")
+    for m in ms:                      # 支持度校验逐个过，任一不支持即整单拒绝
+        _check_support(m, dim_keys, filter_types, cfg)
+
+    dim_sqls = [dimension_sql(cfg, d, spec.time_grain if d == "dt" else None)
+                for d in dim_keys]
+    select_parts = [f"{m.metric_expr} AS {m.key}" for m in ms]
+    select_parts += [f"{frag} AS {d}" for d, frag in zip(dim_keys, dim_sqls)]
+    where_parts = ([ms[0].where_core]
+                   if ms[0].where_core and ms[0].where_core not in ("", "1=1") else [])
+    for ftype, value in (spec.filters or []):
+        where_parts.append(render_filter(cfg, ftype, value))
+    join_sql = _inject(cfg, ms[0], dim_keys, filter_types)
+    where_parts += _apply_row_filters(join_sql, ms[0].from_clause, row_filters)
+    having_expr = _having_metric_expr(cfg, spec, ms[0], ctxs[0])
+    having_parts = _render_having(cfg, having_expr, spec.having or ())
+    sql = _build_sql(select_parts, ms[0].from_clause, join_sql, where_parts,
+                     dim_sqls, order_expr="", top=0, having_parts=having_parts)
+    sources = sorted(set().union(*(set(tables_of(m)) for m in ms)))
+    return CompiledQuery(
+        sql=sql, metric_key=ms[0].key, metric_name="、".join(m.name for m in ms),
+        metric_expr=ms[0].metric_expr, dims=dim_keys,
+        filters={ft: str(v) for ft, v in (spec.filters or [])}, sources=sources,
+        owner=ms[0].owner, version=ms[0].version,
+        metric_keys=[m.key for m in ms],
+        metric_exprs={m.key: m.metric_expr for m in ms},
+    )
+
+
 # 标准维度 JOIN 池：维度所需的表如果不在指标自带的 JOIN 里，就自动补上。
 # 这样"支持某维度"与"能查出该维度"不会再脱节（配置声明支持 → 编译器保证可执行）。
 def compile_spec(cfg: BusinessConfig, spec: QuerySpec,
@@ -334,11 +449,18 @@ def compile_spec(cfg: BusinessConfig, spec: QuerySpec,
     row_filters：调用方角色的**行级过滤谓词**（RLS-lite）。注入前会校验谓词引用的别名
     确实出现在 SQL 里；引用了不存在的表 → 明确拒绝，绝不"过滤失效但照样返回全量"。
     """
+    # 多指标并列 → 独立分支（单指标/老调用完全走原路径，SQL 形态不变）
+    multi_keys = list(dict.fromkeys(spec.metrics or []))
+    if len(multi_keys) > 1:
+        return _compile_multi(cfg, spec, row_filters, multi_keys)
+
     derived = parse_derived(spec.metric)
     if derived:
         if spec.having:
             raise CompileError("HAVING 暂不支持派生指标（ratio/share）："
                                "其表达式是比值的组合，聚合后筛选的口径需单独登记")
+        if spec.having_metric:
+            raise CompileError("跨指标 HAVING 暂不支持派生指标（ratio/share）")
         return _compile_derived(cfg, spec, derived, row_filters)
     m = cfg.metrics.get(spec.metric)
     if not m:
@@ -361,7 +483,9 @@ def compile_spec(cfg: BusinessConfig, spec: QuerySpec,
         where_parts.append(render_filter(cfg, ftype, value))
     join_sql = _inject(cfg, m, dim_keys, filter_types)
     where_parts += _apply_row_filters(join_sql, m.from_clause, row_filters)
-    having_parts = _render_having(cfg, m.metric_expr, spec.having or ())
+    having_expr = _having_metric_expr(
+        cfg, spec, m, _context_fp(cfg, m, dim_keys, filter_types))
+    having_parts = _render_having(cfg, having_expr, spec.having or ())
 
     sql = _build_sql(select_parts, m.from_clause, join_sql, where_parts,
                      dim_sqls, order_expr=m.metric_expr, top=spec.top,

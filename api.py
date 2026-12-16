@@ -33,7 +33,12 @@ FastAPI 薄后端：把多智能体取数能力暴露为 REST API（与 Vue3 前
 """
 from __future__ import annotations
 
+import json
+import logging
 import os
+import re
+import time
+import uuid
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -66,6 +71,43 @@ _CORS_ORIGINS = [o.strip() for o in (os.getenv("SQLPA_CORS_ORIGINS") or
                  if o.strip()]
 app.add_middleware(CORSMiddleware, allow_origins=_CORS_ORIGINS, allow_methods=["*"],
                    allow_headers=["*"])
+
+# 请求上下文（可观测性最小集）：每个请求带 X-Request-ID + 一行结构化访问日志。
+# 不引入额外依赖/外部服务：日志走标准库 logging（logger 名 `sqlpa.access`），
+# 未配置 handler 时 INFO 不会输出，不污染测试输出。
+_access_log = logging.getLogger("sqlpa.access")
+_REQ_ID_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
+
+
+@app.middleware("http")
+async def _request_context(request, call_next):
+    """透传/生成 X-Request-ID 并记录访问日志。
+
+    - 客户端自带合法的 X-Request-ID（≤64 位字母数字/点/下划线/连字符）则沿用，否则生成；
+      不采信含换行/空格/超长的值，避免日志注入。
+    - 响应头回写 X-Request-ID，前端报错能把一次交互对到服务端日志。
+    - 路由抛未捕获异常时也记一行（带异常栈），异常继续向上抛给 FastAPI。
+    """
+    rid = (request.headers.get("X-Request-ID") or "").strip()
+    if not _REQ_ID_RE.match(rid):
+        rid = uuid.uuid4().hex[:16]
+    t0 = time.perf_counter()
+    try:
+        response = await call_next(request)
+    except Exception:  # noqa: BLE001 —— 只记日志，异常照常抛出
+        _access_log.exception(json.dumps({
+            "evt": "http_access", "request_id": rid, "method": request.method,
+            "path": request.url.path, "status": 500,
+            "duration_ms": round((time.perf_counter() - t0) * 1000, 2),
+        }, ensure_ascii=False))
+        raise
+    ms = round((time.perf_counter() - t0) * 1000, 2)
+    response.headers["X-Request-ID"] = rid
+    _access_log.info(json.dumps({
+        "evt": "http_access", "request_id": rid, "method": request.method,
+        "path": request.url.path, "status": response.status_code, "duration_ms": ms,
+    }, ensure_ascii=False))
+    return response
 
 # 各职责 router 挂载（路径与拆分前逐一对应）
 app.include_router(_r_auth.router)

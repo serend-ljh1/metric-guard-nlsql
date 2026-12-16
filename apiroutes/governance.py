@@ -6,8 +6,8 @@ from typing import Dict, Optional
 
 from fastapi import APIRouter, Header, HTTPException
 
-from .deps import (AliasIn, DimensionIn, MetricIn, _cfg,
-                   _identify, _llm, _resolve_role)
+from .deps import (AliasIn, DataSourceIn, DimensionIn, MetricIn, _cfg,
+                   _identify, _llm, _rate_limit, _resolve_role)
 
 router = APIRouter()
 
@@ -22,11 +22,11 @@ def _metric_config_path() -> Optional[str]:
     return (os.environ.get("SQLPA_METRIC_CONFIG_PATH") or "").strip() or None
 
 
-def _require_admin(x_api_token: Optional[str]) -> Dict[str, str]:
-    """指标中心写操作统一鉴权：非 admin 一律 403（口径是治理资产，不能谁都能改）。"""
+def _require_admin(x_api_token: Optional[str], what: str = "指标中心写操作") -> Dict[str, str]:
+    """治理写操作统一鉴权：非 admin 一律 403（口径/连接信息是治理资产）。"""
     ident = _identify(x_api_token, "analyst")
     if ident["role"] != "admin":
-        raise HTTPException(status_code=403, detail="指标中心写操作需要 admin 权限")
+        raise HTTPException(status_code=403, detail=f"{what}需要 admin 权限")
     return ident
 
 
@@ -56,13 +56,15 @@ def api_storage_info(x_api_token: Optional[str] = Header(default=None)) -> Dict:
 
 
 @router.get("/api/governance/conflicts")
-def api_governance_conflicts(run_llm: bool = False):
+def api_governance_conflicts(run_llm: bool = False,
+                             x_api_token: Optional[str] = Header(default=None)):
     """口径冲突检测（治理提示）：四类冲突 + 可选 LLM 解读。
 
     - **同名不同式 / 同式不同名 / 版本漂移**：纯确定性规则，毫秒级、无需 API Key；
     - **近义不同式**：别名族启发式（原逻辑）；
     - `run_llm=true` 时对每条冲突追加 `ai_analysis`（LLM 只做解释，不改判定）。
     """
+    _resolve_role(x_api_token, "analyst")
     from sqlpa.business import governance
     cfg = _cfg()
     items = governance.detect_conflicts(cfg, llm=_llm() if run_llm else None)
@@ -148,6 +150,120 @@ def api_datasources(x_api_token: Optional[str] = Header(default=None)):
              "display": dss.display(d)} for d in dss.list_datasources()]
 
 
+def _ds_spec(body: DataSourceIn) -> Dict:
+    """把请求规范化为注册中心 spec；非法组合一律 400（fail-closed，不静默猜默认）。"""
+    import re
+    kind = (body.kind or "").strip().lower()
+    if kind == "sqlite":
+        if not (body.database or "").strip():
+            raise HTTPException(status_code=400, detail="SQLite 数据源需要 database（本地 .db 文件路径）")
+    elif kind in ("mysql", "postgres", "postgresql"):
+        for field, val in (("host", body.host), ("user", body.user), ("database", body.database)):
+            if not (val or "").strip():
+                raise HTTPException(status_code=400, detail=f"{kind} 数据源需要 {field}")
+        kind = "postgres" if kind == "postgresql" else kind
+    else:
+        raise HTTPException(status_code=400, detail="kind 仅支持 sqlite / mysql / postgres")
+
+    ds_id = (body.id or "").strip()
+    if ds_id and not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", ds_id):
+        raise HTTPException(status_code=400, detail="id 仅允许字母/数字/下划线/连字符（≤64 字符）")
+    if ds_id == "builtin_sqlite":
+        raise HTTPException(status_code=400, detail="builtin_sqlite 是内置数据源，不可覆盖")
+    default_port = 3306 if kind == "mysql" else (5432 if kind == "postgres" else None)
+    return {
+        "id": ds_id, "name": (body.name or "").strip() or ds_id or kind,
+        "kind": kind, "host": (body.host or "").strip(),
+        "port": int(body.port) if body.port else default_port,
+        "user": (body.user or "").strip(), "password": body.password or "",
+        "database": (body.database or "").strip(),
+        "timeout": max(1.0, min(30.0, float(body.timeout))),
+    }
+
+
+def _ds_audit(ident: Dict, action: str, detail: str) -> None:
+    """连接信息变更留痕（审计失败不吞掉已完成的治理动作）。"""
+    try:
+        from sqlpa.business.audit import AuditRecord, append_audit
+        append_audit(AuditRecord(
+            query_id=f"datasource:{action}", username=ident["username"],
+            user_role="admin", user_input=detail, is_success=True,
+            mode="datasource", certified=True, reject_reason=f"数据源 {action}"))
+    except Exception:  # noqa: BLE001
+        pass
+
+
+@router.post("/api/datasources")
+def api_add_datasource(body: DataSourceIn, x_api_token: Optional[str] = Header(default=None)):
+    """注册外部业务库（仅 admin）：口令加密落盘，响应只回显掩码。"""
+    ident = _require_admin(x_api_token, "数据源管理")
+    _rate_limit(ident["caller"], "datasource_write")
+    from sqlpa.business import datasources as dss
+    spec = _ds_spec(body)
+    saved = dss.add_datasource(spec)
+    _ds_audit(ident, "add", saved["id"])
+    return {"ok": True, "id": saved["id"], "display": dss.display(saved)}
+
+
+@router.delete("/api/datasources/{ds_id}")
+def api_delete_datasource(ds_id: str, x_api_token: Optional[str] = Header(default=None)):
+    """删除外部数据源（仅 admin）；内置 SQLite 不可删。"""
+    ident = _require_admin(x_api_token, "数据源管理")
+    if ds_id == "builtin_sqlite":
+        raise HTTPException(status_code=400, detail="内置 SQLite 数据源不可删除")
+    from sqlpa.business import datasources as dss
+    if not dss.delete_datasource(ds_id):
+        raise HTTPException(status_code=404, detail=f"数据源不存在：{ds_id}")
+    _ds_audit(ident, "delete", ds_id)
+    return {"ok": True, "id": ds_id}
+
+
+@router.post("/api/datasources/test")
+def api_test_datasource(body: DataSourceIn, x_api_token: Optional[str] = Header(default=None)):
+    """试连（仅 admin，**不落盘**）：传 saved_id 测已保存的，否则测本次提交的参数。
+
+    复用方言适配层既有的 `ping()`：MySQL/PG 的只读事务、服务端语句超时都在那里；
+    SQLite 用 URI `mode=ro` 打开，试连绝不写文件。响应只回显掩码与连接结果。
+    """
+    ident = _require_admin(x_api_token, "数据源试连")
+    _rate_limit(ident["caller"], "datasource_test")
+    from sqlpa.business import datasources as dss
+    if (body.saved_id or "").strip():
+        spec = dss.get_datasource(body.saved_id.strip())
+        if not spec:
+            raise HTTPException(status_code=404, detail=f"数据源不存在：{body.saved_id}")
+        if spec.get("id") == "builtin_sqlite":
+            from .deps import _db_path
+            spec = {"kind": "sqlite", "database": _db_path(),
+                    "name": spec["name"], "timeout": 8.0}
+    else:
+        spec = _ds_spec(body)
+
+    if spec.get("kind") == "sqlite":
+        import sqlite3
+        from pathlib import Path
+        from urllib.parse import quote
+        p = Path(spec.get("database") or "")
+        if not p.is_file():
+            return {"ok": False, "message": f"SQLite 文件不存在：{p}",
+                    "display": dss.display(spec)}
+        try:
+            uri = "file:" + quote(str(p.resolve())) + "?mode=ro"
+            conn = sqlite3.connect(uri, uri=True,
+                                   timeout=float(spec.get("timeout", 8.0)))
+            try:
+                conn.execute("SELECT 1").fetchone()
+            finally:
+                conn.close()
+            ok, message = True, "sqlite 连接正常（只读打开，未写入）"
+        except Exception as e:  # noqa: BLE001
+            ok, message = False, f"sqlite 连接失败：{e}"
+    else:
+        from sqlpa.sandbox.dialects import make_connector
+        ok, message = make_connector(spec).ping()
+    return {"ok": ok, "message": message, "display": dss.display(spec)}
+
+
 # ================= 指标中心（CRUD，写操作仅 admin） =================
 # 此前 `metric_store` 已具备指标/维度/别名的增删改与**校验**（公式非空、来源须 FROM、
 # 维度/过滤须已登记），但**没有任何端点调用它** —— 语义层只能靠人改 YAML，"指标中心"
@@ -159,7 +275,9 @@ def api_metrics_upsert(body: MetricIn, x_api_token: Optional[str] = Header(defau
     """新增/更新一条指标（仅 admin）：公式/来源经校验后写回配置并记口径版本。"""
     ident = _require_admin(x_api_token)
     from sqlpa.business import metric_store
-    metric = body.model_dump()
+    # exclude_none：高级字段（additive/weight_metric）未由页面带回时，payload 与从前
+    # 逐字一致，不会给所有指标凭空写入空值、也不会把已有值冲掉。
+    metric = body.model_dump(exclude_none=True)
     editing_key = (metric.pop("editing_key", "") or "").strip()
     ok, msg = metric_store.upsert_metric(metric, editing_key=editing_key,
                                          path=_metric_config_path(),
@@ -186,8 +304,9 @@ def api_dimensions_upsert(body: DimensionIn, x_api_token: Optional[str] = Header
     """新增/更新一个维度（仅 admin）。"""
     _require_admin(x_api_token)
     from sqlpa.business import metric_store
-    ok, msg = metric_store.upsert_dimension(body.model_dump(),
-                                            editing_key=(body.editing_key or "").strip(),
+    dim = body.model_dump(exclude_none=True)
+    ok, msg = metric_store.upsert_dimension(dim,
+                                            editing_key=(dim.pop("editing_key", "") or "").strip(),
                                             path=_metric_config_path())
     if not ok:
         raise HTTPException(status_code=400, detail=msg)

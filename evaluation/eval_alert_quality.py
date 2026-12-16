@@ -22,6 +22,7 @@ from __future__ import annotations
 import argparse
 import calendar
 import json
+import os
 import shutil
 import sqlite3
 import sys
@@ -38,7 +39,8 @@ from sqlpa.config import ensure_utf8_console, repo_relative    # noqa: E402
 # 只跑**可加指标**：显著性检验基于"日值之和 ≈ 期间总值"，比率类不满足该前提
 ADDITIVE_METRICS = ("gmv", "order_count", "paid_order_count", "item_count")
 
-_TMP = ROOT / "._test_tmp"
+# 注入用临时库目录；默认仓库内 ._test_tmp。受限环境可用 SQLPA_EVAL_TMP 指向系统临时目录。
+_TMP = Path(os.environ.get("SQLPA_EVAL_TMP") or (ROOT / "._test_tmp"))
 
 # ---------------------------------------------------------------- 标注段真值用例
 # klass: abnormal（应告警）/ calendar（真正常·日历假象）/ stable（真正常·平稳）

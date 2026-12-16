@@ -120,6 +120,86 @@ def test_order_level_metrics_still_correct(truth_db):
     assert _value(sb, "order_count") == 2                       # delivered 的 o1/o2
 
 
+# ---------------------------------------------------------------- 复购/LTV 真值
+
+_REPURCHASE_ROWS = """
+INSERT INTO orders VALUES
+  ('o1','c1','delivered','2018-01-01 10:00:00',NULL,NULL),
+  ('o2','c1b','delivered','2018-01-11 10:00:00',NULL,NULL),
+  ('o3','c1c','delivered','2018-02-01 10:00:00',NULL,NULL),
+  ('o4','c2','delivered','2018-01-05 10:00:00',NULL,NULL),
+  ('o5','c3','canceled','2018-01-20 10:00:00',NULL,NULL);
+INSERT INTO customers VALUES
+  ('c1','u1','01151','sao paulo','SP'),
+  ('c1b','u1','01151','sao paulo','SP'),
+  ('c1c','u1','01151','sao paulo','SP'),
+  ('c2','u2','09790','rio','RJ'),
+  ('c3','u3','09791','rio','SP');
+"""
+
+
+@pytest.fixture
+def repurchase_db(tmpdir_clean) -> str:
+    """u1 三笔有效订单（间隔 10 天、21 天），u2 一笔有效订单，u3 只有取消单。"""
+    p = tmpdir_clean / "repurchase.db"
+    conn = sqlite3.connect(p)
+    conn.executescript(_SCHEMA)
+    conn.executescript(_REPURCHASE_ROWS)
+    conn.commit()
+    conn.close()
+    return str(p)
+
+
+def test_ltv_is_window_revenue_per_unique_buyer(truth_db):
+    sb = SqlSandbox(truth_db, ExecConfig(max_rows=100))
+    # 有效订单 o1(30) + o2(5) = 35，独立买家 u1/u2 共 2 人 → 17.5
+    assert _value(sb, "ltv") == pytest.approx(17.5)
+    cq = compile_spec(CFG, QuerySpec(metric="ltv", dims=["customer"]))
+    r = sb.execute(cq.sql)
+    assert r.ok, r.error
+    assert {row[1]: row[0] for row in r.rows} == pytest.approx({"u1": 30.0, "u2": 5.0})
+
+
+def test_repurchase_rate_uses_history_not_current_order(repurchase_db):
+    """复购率 = 历史有效订单 >=2 的买家 / 有效买家：u1 复购，u2 单次 → 0.5。"""
+    sb = SqlSandbox(repurchase_db, ExecConfig(max_rows=100))
+    assert _value(sb, "repurchase_rate") == pytest.approx(0.5)
+    cq = compile_spec(CFG, QuerySpec(metric="repurchase_rate", dims=["state"]))
+    r = sb.execute(cq.sql)
+    assert r.ok, r.error
+    by_state = {row[1]: row[0] for row in r.rows}
+    assert by_state["SP"] == pytest.approx(1.0)   # u1 复购（u3 只有取消单不计）
+    assert by_state["RJ"] == pytest.approx(0.0)   # u2 单次
+
+
+def test_repurchase_cycle_averages_per_buyer_gaps(repurchase_db):
+    """u1 间隔 10 与 21 天 → 客户均值 15.5；u2 单笔不参与。"""
+    sb = SqlSandbox(repurchase_db, ExecConfig(max_rows=100))
+    assert _value(sb, "repurchase_cycle") == pytest.approx(15.5)
+    cq = compile_spec(CFG, QuerySpec(metric="repurchase_cycle", dims=["state"]))
+    r = sb.execute(cq.sql)
+    assert r.ok, r.error
+    by_state = {row[1]: row[0] for row in r.rows}
+    assert by_state["SP"] == pytest.approx(15.5)
+    assert "RJ" not in by_state
+    cq = compile_spec(CFG, QuerySpec(metric="repurchase_cycle", dims=["customer"]))
+    r = sb.execute(cq.sql)
+    assert r.ok, r.error
+    assert {row[1]: row[0] for row in r.rows} == pytest.approx({"u1": 15.5})
+
+
+def test_repurchase_metrics_reject_unsupported_scope():
+    """历史累计口径不能用时间窗/品类改写，编译期必须明确拒绝。"""
+    with pytest.raises(CompileError):
+        compile_spec(CFG, QuerySpec(metric="repurchase_rate", filters=[("time_range", "最近7天")]))
+    with pytest.raises(CompileError):
+        compile_spec(CFG, QuerySpec(metric="repurchase_rate", dims=["category"]))
+    with pytest.raises(CompileError):
+        compile_spec(CFG, QuerySpec(metric="repurchase_cycle", filters=[("time_range", "最近7天")]))
+    with pytest.raises(CompileError):
+        compile_spec(CFG, QuerySpec(metric="repurchase_rate", dims=["customer"]))
+
+
 def test_review_count_by_state_not_inflated(truth_db):
     """带维度时同样不能被 1:多 JOIN 放大。
 

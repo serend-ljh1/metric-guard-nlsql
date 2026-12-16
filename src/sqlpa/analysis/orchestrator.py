@@ -607,7 +607,9 @@ def _executor(cfg: BusinessConfig, sb, db_path: str, res, routing: Dict,
     spec = QuerySpec(metric=routing["metric"], dims=list(res.dims or []),
                      filters=list(res.filters or []),
                      having=list(getattr(res, "having", None) or []),
-                     time_grain=getattr(res, "time_grain", None))
+                     time_grain=getattr(res, "time_grain", None),
+                     metrics=list(getattr(res, "metrics", None) or []),
+                     having_metric=getattr(res, "having_metric", None))
     # 行级权限：分析链与取数链走同一套（否则分析入口就是绕过 RLS 的第二条路）
     row_filters = row_filter_clauses(role, cfg.permissions)
     try:

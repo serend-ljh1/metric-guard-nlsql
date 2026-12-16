@@ -11,6 +11,31 @@ from .deps import SubscriptionIn, _bind_asof, _cfg, _db_path, _resolve_role
 router = APIRouter()
 
 
+@router.get("/api/watch/latest")
+def api_watch_latest(x_api_token: Optional[str] = Header(default=None)):
+    """最新一轮主动异常巡检快照（只读）。无快照时 `snapshot=null`，前端显示空态。"""
+    _resolve_role(x_api_token, "analyst")
+    from sqlpa.business import storage
+    return {"snapshot": storage.latest_watch_snapshot()}
+
+
+@router.post("/api/watch/run")
+def api_watch_run(x_api_token: Optional[str] = Header(default=None)):
+    """立即跑一轮巡检并落快照（仅 admin）：与订阅告警共用 check_subscriptions 的口径与门控。"""
+    role = _resolve_role(x_api_token, "analyst")
+    if role != "admin":
+        raise HTTPException(status_code=403, detail="触发巡检需要 admin 权限")
+    from sqlpa.business import storage
+    from sqlpa.business.deliver import check_subscriptions
+    _bind_asof()
+    con = sqlite3.connect(_db_path())
+    try:
+        alerts = check_subscriptions(_cfg(), con)
+    finally:
+        con.close()
+    return storage.save_watch_snapshot(alerts)
+
+
 @router.get("/api/subscriptions")
 def api_list_subscriptions(x_api_token: Optional[str] = Header(default=None)):
     """订阅告警规则列表。"""
@@ -58,7 +83,11 @@ def api_check_subscriptions(dry: bool = True,
         raise HTTPException(status_code=403, detail="检查订阅需要 admin 权限")
     from sqlpa.business.deliver import check_subscriptions, deliver_alerts
     _bind_asof()
-    alerts = check_subscriptions(_cfg(), sqlite3.connect(_db_path()))
+    con = sqlite3.connect(_db_path())
+    try:
+        alerts = check_subscriptions(_cfg(), con)
+    finally:
+        con.close()
     need = [a for a in alerts if a.get("status") == "alert"]
     out = {"alerts": alerts, "need_push": len(need), "dry": dry}
     if not dry:

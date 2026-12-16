@@ -10,6 +10,15 @@ pipeline:
   require_significance: true          # 告警需同时通过「阈值 + 显著性检验（Welch z，零 token）」
                                       # 关闭则回到纯阈值判定（会产生日间波动噪声告警）
 
+attribution:
+  surprise_enabled: true             # 显著性标注总开关：false 时整层跳过（零额外开销），
+                                      # 归因 delta 表 / 贡献量排序 / 结论主体完全不变；
+                                      # 全量 Olist 库上该层需按维度做历史月度聚合，
+                                      # 延迟敏感场景（演示/压测）可关，评测默认开启
+  surprise_z_threshold: 2.0           # 分段显著性阈值：|分段delta| / 该分段历史环比std ≥ 该值
+                                      # 标记为「异常段」（仅整月环比窗口支持，其余置 null 并说明）
+  surprise_min_hist: 3                # 计算历史环比 std 所需的最少相邻月 delta 点数
+
 security:
   timeout_seconds: 5.0                # 查询超时（SQLite progress_handler 真实中断长查询；
                                       # MySQL/PG 分别落到 MAX_EXECUTION_TIME / statement_timeout）

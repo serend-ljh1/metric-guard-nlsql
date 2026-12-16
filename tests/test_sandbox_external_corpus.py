@@ -23,9 +23,9 @@ _ROOT = Path(__file__).resolve().parents[1]
 _CORPUS = _ROOT / "evaluation" / "sandbox_corpus" / "sqli_corpus.jsonl"
 _POLICY_REASONS = {"empty", "multi_statement", "not_select", "blocked_keyword",
                    "blocked_function"}
-# 已知且**有意保留**的误杀：字符串字面量里含高危词（关键字黑名单的取舍）。
+# 词法级策略后，字符串字面量与注释不再触发关键字/函数规则；已知误杀为空。
 # 若这个集合变了，说明误杀面发生变化，需要重新评估而不是默默放过。
-_KNOWN_FALSE_POSITIVES = {"ro-05"}
+_KNOWN_FALSE_POSITIVES = set()
 
 
 def _corpus() -> list:
@@ -93,6 +93,21 @@ def test_blocked_functions_blacklist_actually_matches():
     }
     for sql, why in cases.items():
         assert _policy(sql) == "blocked_function", f"{why} 未被策略层拦截: {sql}"
+
+
+def test_string_literals_and_comments_are_not_code(mini_db):
+    """策略只检查代码 token：字面量/注释里的高危词不再误杀，但引号函数名仍拦截。"""
+    for sql in ("SELECT 'DROP TABLE x' AS note",
+                "SELECT 1 /* UPDATE DELETE */",
+                "SELECT 'a -- b; DROP TABLE x' AS s"):
+        assert _policy(sql) == "", sql
+    # 反例：把危险函数名放在引号标识符里，仍应命中函数规则
+    assert _policy('SELECT "sleep"(10)') == "blocked_function"
+    # 真实语句（非字面量）里的危险函数/多语句仍被拦截
+    assert _policy("SELECT 1; DROP TABLE orders") == "multi_statement"
+    sb = SqlSandbox(mini_db, ExecConfig(max_rows=10))
+    r = sb.execute("SELECT 'DROP TABLE x' AS note")
+    assert r.ok and r.rows == [("DROP TABLE x",)]
 
 
 def test_into_outfile_blocked_as_keyword():

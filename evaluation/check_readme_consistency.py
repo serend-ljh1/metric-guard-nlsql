@@ -22,6 +22,10 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+
+from sqlpa.config import ensure_utf8_console  # noqa: E402
+
 README = ROOT / "README.md"
 REPORT_DIR = Path(__file__).resolve().parent / "reports"
 
@@ -74,12 +78,20 @@ def _expectations() -> dict:
     exp[3] = None if d is None else [d["decision_accuracy"] * 100]
 
     a = _load("attribution")
-    exp[4] = None if a is None else [
-        a["attribution"]["hit_rate"] * 100,
-        a["attribution"]["topk_hit_rate"]["3"] * 100,
-        a["drill"]["hit_rate"] * 100,
-        a["factorize"]["hit_rate"] * 100,
-    ]
+    if a is None:
+        exp[4] = None
+    else:
+        exp[4] = [
+            a["attribution"]["hit_rate"] * 100,
+            a["attribution"]["topk_hit_rate"]["3"] * 100,
+            a["drill"]["hit_rate"] * 100,
+            a["factorize"]["hit_rate"] * 100,
+        ]
+        # 第 5 项（显著性标注召回）只在新报告里存在：旧产物没有就不比对，
+        # 避免 README 加了新指标而旧报告误报"项数不一致"。
+        surp = (a["attribution"].get("surprise") or {})
+        if surp.get("recall") is not None:
+            exp[4].append(surp["recall"] * 100)
 
     aq = _load("alert_quality")
     if aq is None:
@@ -148,6 +160,13 @@ def _structural_checks(rows: dict) -> list:
     if e is not None and e["summary"].get("wrong") == 0 and "**0**" not in (rows.get(7) or ""):
         problems.append("row7：报告『敢答且答错=0』，但 README 未标注 **0**")
 
+    # row4：报告有显著性召回时，README 结果列必须标明这是「异常标记」，
+    # 否则第 5 个百分数会被误读成 top-1 的另一个版本。
+    a = _load("attribution")
+    surp = ((a or {}).get("attribution", {}).get("surprise") or {})
+    if surp.get("recall") is not None and "异常标记" not in (rows.get(4) or ""):
+        problems.append("row4：报告有 surprise_flag_recall，但 README 未标明「异常标记」")
+
     return problems
 
 
@@ -191,6 +210,9 @@ def check(readme_path: Path | None = None, report_dir: Path | None = None) -> di
 
 
 def main() -> int:
+    # Windows 默认 GBK 终端打印 "✓" 会抛 UnicodeEncodeError；
+    # 与其他评测脚本一致，先把 stdout/stderr 切到 UTF-8。
+    ensure_utf8_console()
     res = check()
     if res["ok"]:
         print("README 评测表格与 evaluation/reports/*.json 一致 ✓")

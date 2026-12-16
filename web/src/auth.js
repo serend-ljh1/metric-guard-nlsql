@@ -61,8 +61,38 @@ export async function logout() {
   setToken('', null)
 }
 
+/** 自助注册：仅能注册 analyst，成功即签发会话并写入本地身份。 */
+export async function register(username, password) {
+  const r = await fetch('/api/auth/register', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username, password }),
+  })
+  const j = await r.json().catch(() => ({}))
+  if (!r.ok) throw new Error(j.detail || ('注册失败 HTTP ' + r.status))
+  setToken(j.token, { username: j.username, role: j.role, source: 'session' })
+  return j
+}
+
 /** 兼容静态 SQLPA_API_TOKENS 部署：直接粘贴固定凭据。 */
 export async function useStaticToken(tok) {
   setToken((tok || '').trim(), null)
   return fetchMe()
+}
+
+/** 当前用户的有效会话列表（多设备管理；不返回 token 明文）。 */
+export async function listSessions() {
+  const r = await fetch('/api/auth/sessions', { headers: authHeaders() })
+  const j = await r.json().catch(() => ({}))
+  if (!r.ok) throw new Error(j.detail || ('HTTP ' + r.status))
+  return j
+}
+
+/** 登出所有设备：撤销该用户名下全部会话并清本地状态。 */
+export async function logoutAll() {
+  const r = await fetch('/api/auth/sessions', { method: 'DELETE', headers: authHeaders() })
+  const j = await r.json().catch(() => ({}))
+  if (!r.ok) throw new Error(j.detail || ('HTTP ' + r.status))
+  setToken('', null)
+  return j
 }

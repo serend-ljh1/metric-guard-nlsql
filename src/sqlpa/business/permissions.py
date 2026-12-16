@@ -163,6 +163,53 @@ def _derived_alias_tables(sql: str) -> Dict[str, List[str]]:
     return out
 
 
+def _derived_output_columns(sql: str) -> Dict[str, Optional[Set[str]]]:
+    """派生表别名 -> 子查询显式暴露的输出列名（小写）。
+
+    权限校验必须区分"底表真实列"与"派生表计算出来的输出列"：像
+    `JOIN (SELECT COUNT(*) AS paid_orders FROM orders) rc` 里的 `paid_orders`
+    并不存在于任何底表，不能拿底表的 allowed_columns 去核对它，否则合法口径
+    会被误拦（复购率/复购周期的派生列就是这种形状）。
+
+    但内层底表引用仍由 qualified/unqualified 检查覆盖，通配符或无法确定
+    输出名的派生表返回 None，由调用方按旧逻辑 fail-closed 处理。
+    """
+    out: Dict[str, Optional[Set[str]]] = {}
+    for m in re.finditer(r"(?:FROM|JOIN)\s*\(", sql or "", re.I):
+        i = m.end() - 1
+        depth, start = 0, i
+        while i < len(sql):
+            if sql[i] == "(":
+                depth += 1
+            elif sql[i] == ")":
+                depth -= 1
+                if depth == 0:
+                    break
+            i += 1
+        body = sql[start + 1:i]
+        am = re.match(r"\s+(?:AS\s+)?([a-zA-Z_][\w]*)", sql[i + 1:], re.I)
+        if not am or am.group(1).lower() in _SQL_KEYWORDS:
+            continue
+        alias = am.group(1).lower()
+        if _has_wildcard_projection(body):
+            out[alias] = None
+            continue
+        names: Set[str] = set()
+        for idx, item in enumerate(_select_items(body)):
+            s = item.strip()
+            if idx == 0:
+                s = re.sub(r"^DISTINCT\s+", "", s, flags=re.I)
+            m_as = re.search(r"\s+AS\s+([a-zA-Z_][\w]*)\s*$", s, re.I)
+            if m_as:
+                names.add(m_as.group(1).lower())
+                continue
+            m_bare = re.fullmatch(r"(?:[a-zA-Z_][\w]*\.)?([a-zA-Z_][\w]*)", s)
+            if m_bare:
+                names.add(m_bare.group(1).lower())
+        out[alias] = names
+    return out
+
+
 def row_filter_clauses(role: str, perms: Dict) -> List[str]:
     """角色的**行级过滤**谓词（RLS-lite）。
 
@@ -223,6 +270,7 @@ def check_access(role: str, perms: Dict, sql: str,
     amap = _alias_map(sql)
     refs = _qualified_refs(sql)
     derived = _derived_alias_tables(sql)
+    derived_cols = _derived_output_columns(sql)
     tables = _known_tables(amap, _schema_tables(schema))
     schema_cols = _schema_tables(schema)
     bad: List[str] = []
@@ -252,7 +300,12 @@ def check_access(role: str, perms: Dict, sql: str,
     if allowed_cols != "*":
         for alias, col in refs:
             if alias.lower() in derived:
-                # 派生别名：按底层表逐个核对（任一底层表禁止该列即拒绝）
+                # 派生别名：先看是不是子查询显式计算/命名的输出列；这类列
+                # 不属于任何底表，不应拿底表列白名单去核对。
+                exposed = derived_cols.get(alias.lower())
+                if exposed is not None and col.lower() in exposed:
+                    continue
+                # 其余情况保持 fail-closed：按底层表逐个核对
                 for t in derived[alias.lower()]:
                     _deny_columns(t, col)
                 continue

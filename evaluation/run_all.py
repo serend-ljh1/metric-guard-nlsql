@@ -75,11 +75,29 @@ def _pct(x: float) -> str:
 
 
 def _fmt(v) -> str:
-    """报告值可能是百分数 / dict（如 top-k）/ 布尔 / 整数 / 字符串，统一成可读串。"""
+    """报告值可能是百分数(float) / 整数 / 布尔 / 字符串 / dict，统一成可读串。
+
+    不假设「dict 的值一定是百分数」：新增指标常带嵌套 dict（如 surprise 里
+    既有 recall 浮点、又有 flagged 整数、还有 recall_by_threshold 子 dict），
+    旧实现一律乘 100 会直接抛 TypeError 让整轮汇总在打印阶段崩掉。
+    """
     if isinstance(v, bool):
         return "是" if v else "否"
     if isinstance(v, dict):
-        return "  ".join(f"{k}={_pct(val)}" for k, val in v.items())
+        parts = []
+        for k, val in v.items():
+            if isinstance(val, bool):
+                parts.append(f"{k}={'是' if val else '否'}")
+            elif isinstance(val, float):
+                parts.append(f"{k}={_pct(val)}")
+            elif isinstance(val, dict):
+                inner = "  ".join(
+                    f"{ik}={_pct(iv) if isinstance(iv, float) else iv}"
+                    for ik, iv in val.items())
+                parts.append(f"{k}={{{inner}}}")
+            else:
+                parts.append(f"{k}={val}")
+        return "  ".join(parts)
     if isinstance(v, float):
         return _pct(v)
     return str(v)
@@ -112,9 +130,17 @@ def main(report_dir: Path, with_llm: bool = False) -> int:
     rc |= _run_eval("business", report_dir)
     rc |= _run_eval("product", report_dir)
     rc |= _run_eval("decisions", report_dir)
+    # 归因扩样口径（方案 A）：2017-02~2018-08 共 19 个可用月份 × 每期每维 Top-5 头部段
+    # × 60%/90% 两档注入，样本量从 60 条注入 / 28 条有效提升到 380 条注入 / 307 条有效；
+    # 下钻沿用 90% 专用档（19 期 × Top-5 州），因子分解同步 60%/90% 两档。
     rc |= _run_eval("attribution", report_dir, [
-        "--periods", "2018-05", "2018-06", "2018-07",
-        "--dims", "state", "category", "--inject-pct", "0.60",
+        "--periods", "2017-02", "2017-03", "2017-04", "2017-05", "2017-06",
+        "2017-07", "2017-08", "2017-09", "2017-10", "2017-11", "2017-12",
+        "2018-01", "2018-02", "2018-03", "2018-04", "2018-05", "2018-06",
+        "2018-07", "2018-08",
+        "--dims", "state", "category",
+        "--inject-pcts", "0.60", "0.90",
+        "--top-segments", "5",
         "--topk", "1", "2", "3", "5",
     ])
     rc |= _run_eval("alert_quality", report_dir)
@@ -137,7 +163,7 @@ def main(report_dir: Path, with_llm: bool = False) -> int:
         if _llm_key_present():
             llm_baseline_ran = _run_eval("attribution_llm_baseline", report_dir, [
                 "--cases", str(report_dir / "attribution.json"),
-                "--limit", "30",
+                "--limit", "0",
             ]) == 0
             llm_baseline_note = "已运行" if llm_baseline_ran else "运行失败（见上方输出）"
         else:
@@ -194,6 +220,14 @@ def main(report_dir: Path, with_llm: bool = False) -> int:
             "下钻定位命中率(drill)": a["drill"]["hit_rate"],
             "量价因子分解命中率(factorize)": a["factorize"]["hit_rate"],
         }
+        # 显著性标注召回（第二把尺子）：旧产物没有该字段就不写，保持向后兼容
+        surp = (a["attribution"].get("surprise") or {})
+        if surp.get("recall") is not None:
+            overall["suites"]["attribution"]["异常标记召回(surprise)"] = {
+                "recall": surp["recall"],
+                "flagged": surp["flagged"], "supported": surp["supported"],
+                "recall_by_threshold": surp.get("recall_by_threshold"),
+            }
 
     # ---- 5. 告警质量（阈值 vs 阈值+统计门控） ----
     aq = _load(report_dir, "alert_quality")
@@ -242,6 +276,7 @@ def main(report_dir: Path, with_llm: bool = False) -> int:
             "拒答率": es["refusal_rate"],
             "目标形态覆盖率": (round(shape.get("correct", 0) / max(1, shape.get("total", 1)), 4)
                                if shape else None),
+            "A2 新覆盖题数": len((e.get("a2_comparison") or {}).get("newly_covered") or []),
         }
     else:
         overall["suites"]["external_bank_world_1"] = {"状态": "未运行（语料不可得）"}
@@ -316,7 +351,7 @@ def main(report_dir: Path, with_llm: bool = False) -> int:
         "business": "1. 业务语义层（口径/治理护栏）",
         "product": "2. 产品模式（北极星=语义层命中率）",
         "decisions": "3. 归因决策（离线规则基线）",
-        "attribution": "4. 归因三维定位命中率（注入式真因，inject 60%）",
+        "attribution": "4. 归因三维定位命中率（注入式真因，19 月×Top5×60%/90%）",
         "alert_quality": "5. 告警质量（阈值 vs 阈值+统计门控）",
         "sandbox_external": "6. 沙箱外部对抗语料",
         "external_bank_world_1": "7. 第三方公开基准（Spider dev world_1）",

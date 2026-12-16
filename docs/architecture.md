@@ -7,17 +7,17 @@
 
 ```
 sqlpa/
-├── api.py                          # ★ FastAPI REST 后端装配层（/health + include 各 router） + SSE 流式分析端点
+├── api.py                          # ★ FastAPI REST 后端装配层（/health + include 各 router）+ 请求上下文中间件（X-Request-ID / sqlpa.access 访问日志）
 ├── apiroutes/                      # ★ 路由层（由 api.py 装配，对外路径/签名不变）
 │   ├── deps.py                     #   公共依赖：鉴权(登录会话+静态token)/角色/限速/会话记忆（持久化+并发保护）/配置/沙箱
-│   ├── auth.py                     #   /api/auth/login /api/auth/logout /api/auth/me（登录会话）
-│   ├── query.py                    #   /api/query /api/report /api/metrics
+│   ├── auth.py                     #   /api/auth/login /register /logout /me /sessions(多设备列表+全部登出) + 登录失败锁定 + /api/users（admin 建号/改角色/停用/删号）
+│   ├── query.py                    #   /api/query /api/query/csv（附件流，不落盘） /api/report /api/metrics
 │   ├── analyze.py                  #   /api/analyze /api/analyze/stream /chart-template /report(文件流) /api/analyze/traces /api/analyze/trace/{id}(重放)
-│   ├── governance.py               #   /api/governance/conflicts /api/audit /api/metrics/(history|lineage|rollback|upsert|dimensions|aliases 写) /api/datasources /api/llm-usage /api/storage-info
+│   ├── governance.py               #   /api/governance/conflicts /api/audit /api/metrics/(history|lineage|rollback|upsert|dimensions|aliases 写) /api/datasources(CRUD+test, admin) /api/llm-usage /api/storage-info
 │   ├── hitl.py                     #   /api/hitl*（含 /escalations 与 /sweep） /api/confirmations*
-│   ├── subscriptions.py            #   /api/subscriptions*
-│   └── workspace.py                #   /api/history /api/favorites /api/feedback（个人工作台）
-├── web/                            # ★ Vue3 + ECharts 前端（SSE 流式 Agent 面板 + 归因可视化 + 决策卡 + 治理看板 + 我的工作台 + DataLineage）
+│   ├── subscriptions.py            #   /api/subscriptions* + /api/watch/latest /api/watch/run（异常巡检快照）
+│   └── workspace.py                #   /api/history /api/favorites /api/feedback /api/feedback/export + /api/feedback/annotations(队列·提交·清单·导出)（admin 标注闭环）
+├── web/                            # ★ Vue3 + ECharts 前端（独立认证页 AuthGate + SSE 流式 Agent 面板 + 归因可视化 + 决策卡 + 治理看板 + 指标中心 + 我的工作台（含 admin 标注）+ 系统管理（admin）+ 同步取数/CSV）
 ├── start_api.bat                   # ★ 一键启动后端（生产/演示，不热重载）
 ├── start_api_dev.bat               # ★ 开发模式后端（--reload 代码热重载）
 ├── start_web.bat                   # ★ 一键启动前端
@@ -34,6 +34,8 @@ sqlpa/
 │   ├── fetch_external_corpus.py    # ★ 抓取官方注入语料（sqlmap/PayloadsAllTheThings），失败拒绝编造
 │   ├── verify_real_llm.py          # 真实 LLM 联调冒烟（在 Olist 上走完整六 Agent 分析链）
 │   ├── run_subscriptions.py        # ★ 订阅告警调度入口（cron 调用：检查 + 投递，失败返回非零）
+│   ├── run_watch.py                # ★ 主动异常巡检入口（cron 调用：检查 + 落快照，不投递）
+│   ├── merge_annotations.py        # ★ 人工标注坏例并入评测集：dry-run/去重/备份/非法整批拒绝
 │   └── download_data.py            # 数据下载辅助（按需）
 ├── src/sqlpa/
 │   ├── analysis/orchestrator.py    # ★★★ 分析主角链：LangGraph StateGraph 六 Agent 编排（归因下钻→诊断→决策）+ 编译缓存
@@ -54,16 +56,18 @@ sqlpa/
 │   │   ├── charting.py             #   结果自动图表推荐
 │   │   ├── service.py              #   ★ 取数统一入口（口径内确定性编译 / 口径外明确拒绝）
 │   │   ├── datasources.py          #   数据源注册中心（密码加密存储）
+│   │   ├── annotation.py           #   坏例标注 gold 校验（expect 取值域 + metric/dims 必须登记，API 与脚本共用）
+│   │   ├── deliver.py              #   Markdown 报告 + csv_text/export_csv（同一序列化口径）
 │   │   ├── permissions.py          #   表列权限 + PII 掩码
 │   │   ├── governance.py           #   口径冲突检测（四类场景）+ 指标口径解释（确定性）+ 冲突 API
 │   │   ├── attribution.py          #   异常归因拆解（通用 N 因子分摊 + 维度贡献，并行查询；失败信号 dim_errors）
 │   │   ├── confirm.py              # ★ 口径确认门（共用实现：合法口径集合/落库确认/逐字还原 spec）
 │   │   ├── audit.py / hitl.py      #   审计留痕 / HITL 工单（SQLite 权威 + 幂等 + 状态历史 + 重跑验证）
-│   │   └── storage.py              #   SQLite 持久化（用户/审计/HITL/确认/版本/反馈/收藏）
+│   │   └── storage.py              #   SQLite 持久化（用户含 active/审计/HITL/确认/版本/反馈/标注/收藏/会话）
 ├── tests/                          # pytest 套件（离线、无需Key、CI可复现）
 │   ├── conftest.py                 #   公共 fixture（真实 Olist 切片样本库/迷你库/缺数据自动跳过）
 │   ├── test_metric_correctness.py   # ★ 口径真值对照（fan-out、过滤 JOIN、支持度、ratio 同源、编辑不毁指标）
-│   ├── test_query_spec_expressiveness.py # ★ QuerySpec 表达力（算子白名单·集合·区间·HAVING·否定反连接）
+│   ├── test_query_spec_expressiveness.py # ★ QuerySpec 表达力（算子白名单·集合·区间·HAVING·否定反连接·多指标·跨指标HAVING·换域验证）
 │   ├── test_external_semantic_layer.py # ★ 外部语料接入机制：可配置词表/取值域/词形别名/判据闸/不得跨长度换口径
 │   ├── test_sandbox_external_corpus.py # ★ 外部对抗语料：危险 100% 拦截、只读误杀固定、库不变性、过滤值注入
 │   ├── test_attribution_eval_truth.py # ★ 评测尺子独立于被测引擎（变异测试：假引擎自报命中不算命中）+ LLM 基线公平性
@@ -84,7 +88,7 @@ sqlpa/
 │   ├── test_attribution_decisions.py # 归因决策(真Agent)评测回归
 │   └── test_semantic_compiler.py   #   语义层编译器契约（编译确定性、全部可执行）
 ├── evaluation/                     # 可复核的离线评测（确定性、无需 Key）
-│   ├── run_all.py                  # ★ 批量入口：一次跑完 7 条离线线 + 可选 --llm 对照，汇 overall.json
+│   ├── run_all.py                  # ★ 批量入口：一次跑完 9 条离线线 + 可选 --llm 对照，汇 overall.json
 │   ├── eval_business.py            #   语义层命中/口径外拒绝/权限/掩码/审计
 │   ├── eval_decisions.py           #   归因决策(真Agent) 26 场景 + 6 BORDERLINE 判断题
 │   ├── eval_product.py             #   产品指标（命中率/降级率/认证率）
@@ -110,7 +114,7 @@ sqlpa/
 ### ⚠️ 价值锚点：**这不是"教业务写 SQL"**
 这个项目**不是**"把中文翻译成 SQL、帮不会写 SQL 的人写 SQL"（那是 NL-to-SQL 最容易被问倒的伪定位）。真正的价值是 **指标语义层 + 治理 + 长尾自助取数**：
 
-- **核心**：把 GMV / 客单价 / 取消率等**业务口径配置化统一**（公式写在配置、由编译器确定性生成，并做**结果列结构绑定校验**），+ **权限白名单 / PII 掩码 / append-only 审计 / 口径治理 / 异常归因闭环**，让业务不用排队找数分也能拿到**口径一致**的数据。**安全底座（权限+掩码+只读沙箱+审计）已核验：表列权限粒度（含 `SELECT *` fail-closed）、PII 覆盖列、沙箱只读与多语句拦截、审计留痕与不可删改均已由离线测试锁定。**
+- **核心**：把 GMV / 客单价 / 取消率等**业务口径配置化统一**（公式写在配置、由编译器确定性生成，并做**结果列结构绑定校验**），+ **权限白名单 / PII 掩码 / append-only 审计 / 口径治理 / 异常归因闭环**，让业务不用排队找数分也能拿到**口径一致**的数据。**安全底座（权限+掩码+只读沙箱+审计）已核验：表列权限粒度（含 `SELECT *` fail-closed）、PII 覆盖列、沙箱只读与多语句拦截、审计留痕的 append-only（应用账号禁止 DELETE/UPDATE）与可追溯性均已由离线测试锁定；这不是密码学级不可篡改（无哈希链/签名/外部锚定，直连数据库文件的 DBA 可绕过）。**
 - **服务的是"长尾 / 临时 / 探索式"取数**：看板报表覆盖**固定、高频**的指标；而"**临时想看某个维度异常、某组合**"这类**长尾**问题看板覆盖不到、找数分又排队长——**这才**是它的用武之地（**不是替代看板**，是补充看板覆盖不到的长尾，且因语义层而口径/权限可控）。
 - 解决的问题：**"同一个指标，不同人、不同 SQL 算出不同口径"** 的真实痛点。
 - **治理面增量**（区别于纯 Text-to-SQL）：**规则 + LLM 协同**，各自解决明确的问题——
@@ -174,8 +178,14 @@ sqlpa/
 
 指标的公式、来源、支持维度全部配置化。**运营入口是库层 + API**：
 `metric_store` 提供指标/维度/别名的增删改与校验（保存即时生效于业务取数），并经
-`POST/DELETE /api/metrics/*`（写操作仅 admin）暴露；`GET /api/metrics` 可读。
-**可视化增删改页面尚未实现**（前端现有分析演示页 / 治理复核看板 / 我的工作台三个页签）。
+`POST/DELETE /api/metrics/*`（写操作仅 admin）暴露；`GET /api/metrics` 可读且**回显完整口径定义**
+（`from_clause` / `where_core` / `join_clause` / `weight_metric` / `labels` 等），供页面编辑时原样带回，
+避免"保存一次就静默丢字段"。**可视化增删改页面已补齐**：前端新增「指标中心」页签
+（共 4 个：分析台 / 治理复核看板 / 指标中心 / 我的工作台）
+（`web/src/components/MetricCenter.vue`）提供指标/维度/别名的表单 CRUD、口径版本历史与回滚
+（回滚仅 admin）；写操作仍由服务端 403 兜底，不依赖前端隐藏按钮。
+另在「我的工作台」页签补了 **admin 坏例导出**（`GET /api/feedback/export`，JSONL 附件流），
+导出的是**待标注候选集**（gold 列留空），人工补标注后才能并入评测集。
 
 指标定义字段（最小闭环）：**指标名、同义词/别名、公式、口径说明、负责人、版本号、状态**。其中**同义词/别名**是 MetricMatcher 语义匹配与 GovernanceAgent 冲突检测的输入——没有别名，用户的"销售额 / 成交额 / GMV"会被当成不同指标或无法命中；版本号与负责人用于口径解释可追溯。
 

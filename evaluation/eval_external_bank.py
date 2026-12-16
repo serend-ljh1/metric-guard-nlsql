@@ -108,6 +108,37 @@ def _classify_refusal(reject: str) -> str:
     return "other"
 
 
+def _a2_capability(question: str, cfg) -> str:
+    """只读标注：该题是否由 A2 新增**算子**覆盖（不参与判分、不影响执行结果）。
+
+    用同一套确定性 matcher 再解析一次，取 MatchResult 上的 A2 字段。
+    配置补齐类（词形别名 / 指标映射）没有专用字段，统一由基线对比列出，
+    避免在此处为具体题目写死判定。
+    """
+    from sqlpa.business.metric_matcher import match
+    try:
+        r = match(question, cfg, llm=None)
+    except Exception:                                        # noqa: BLE001
+        return ""
+    tags = []
+    if getattr(r, "metrics", None):
+        tags.append("multi_metric")
+    if getattr(r, "having_metric", None):
+        tags.append("cross_metric_having")
+    return "+".join(tags)
+
+
+def _baseline_status(path: Path) -> dict[int, str]:
+    """读 A2 前的精简基线（idx -> status）。文件不存在/损坏 → 空 dict，不影响评测。"""
+    if not path.exists():
+        return {}
+    try:
+        obj = json.loads(path.read_text(encoding="utf-8"))
+        return {int(k): str(v) for k, v in (obj.get("status_by_idx") or {}).items()}
+    except Exception:                                        # noqa: BLE001
+        return {}
+
+
 def _sqlite_value_provider(db_path: Path):
     """过滤取值域来自库自身的列（建层时取 DISTINCT，不手抄字典）。"""
     def provider(table: str, column: str):
@@ -233,6 +264,8 @@ def main() -> int:
           f"(gold SQL 由数据源外部定义，非本项目自编)")
 
     sb = SqlSandbox(db_path)
+    baseline_path = Path(args.report_dir) / f"external_bank_{args.db_id}.baseline.json"
+    baseline = _baseline_status(baseline_path)
     details = []
     for i, c in enumerate(cases, 1):
         gold_rows, gold_err = None, ""
@@ -256,10 +289,25 @@ def main() -> int:
             "metric": r.get("metric"), "match_method": r.get("match_method"),
             "sql": r.get("sql"), "rows": rows, "gold_rows": gold_rows,
             "gold_error": gold_err, "reject": r.get("reject"),
+            "a2_capability": _a2_capability(c["question"], cfg),
         })
         mark = {"correct": "✓", "wrong": "✗", "refused": "·"}[status]
         if status != "correct":
             print(f"  [{i:3d}] {mark} {status:7s} {tag:20s} {c['question'][:78]}")
+
+    # 与 A2 前基线逐题对比：新覆盖 / 回归都可复跑核对（判分尺子一字未动）。
+    for d in details:
+        prev = baseline.get(d["idx"])
+        if prev is None:
+            d["vs_baseline"] = "no_baseline"
+        elif prev == "refused" and d["status"] == "correct":
+            d["vs_baseline"] = "newly_covered"
+        elif prev == "correct" and d["status"] != "correct":
+            d["vs_baseline"] = "regressed"
+        else:
+            d["vs_baseline"] = "unchanged"
+    newly = [d for d in details if d["vs_baseline"] == "newly_covered"]
+    regressed = [d for d in details if d["vs_baseline"] == "regressed"]
 
     n = len(details)
     covered = [d for d in details if d["status"] in ("correct", "wrong")]
@@ -303,6 +351,21 @@ def main() -> int:
             "gold_exec_errors": len(gold_errors),
         },
         "by_gold_shape": by_group,
+        "a2_comparison": {
+            "baseline_file": repo_relative(baseline_path) if baseline else None,
+            "baseline_covered": (sum(1 for v in baseline.values()
+                                     if v in ("correct", "wrong")) if baseline else None),
+            "newly_covered": [
+                {k: d[k] for k in ("idx", "question", "status", "a2_capability", "sql")}
+                for d in newly],
+            "regressed": [
+                {k: d[k] for k in ("idx", "question", "status", "reject")}
+                for d in regressed],
+            "capability_counts": dict(Counter(d["a2_capability"] for d in details
+                                              if d["a2_capability"])),
+            "note": ("与 A2 前基线逐题对比；regressed 必须为空。配置补齐类题目"
+                     "（词形别名 / 指标映射）无算子标签，由 newly_covered 统一列出。"),
+        },
         "wrong_details": [{k: d[k] for k in ("idx", "question", "gold_sql", "metric", "sql",
                                              "rows", "gold_rows", "reject")} for d in wrong],
         "details": details,
@@ -328,6 +391,16 @@ def main() -> int:
     for g, v in sorted(by_group.items(), key=lambda x: -x[1]["total"]):
         print(f"      {g:32s} 共{v['total']:3d}  答对{v['correct']:3d}  "
               f"答错{v['wrong']:2d}  拒答{v['refused']:3d}")
+    cmp_ = report["a2_comparison"]
+    if cmp_["newly_covered"] or cmp_["regressed"]:
+        print("  A2 基线对比（逐题可复跑核对）:")
+        for x in cmp_["newly_covered"]:
+            cap = x["a2_capability"] or "配置登记补齐"
+            print(f"      + [{x['idx']:3d}] {cap:22s} {x['question'][:62]}")
+        for x in cmp_["regressed"]:
+            print(f"      ! [{x['idx']:3d}] 回归: {x['status']}  {x['question'][:62]}")
+        if cmp_["capability_counts"]:
+            print(f"      算子标签分布: {cmp_['capability_counts']}")
     if gold_errors:
         print(f"  ⚠ gold SQL 执行失败 {len(gold_errors)} 条（这些题无法裁定，已列明细）")
     for d in wrong[:max(0, args.show_wrong)]:

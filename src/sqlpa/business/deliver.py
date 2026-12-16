@@ -29,16 +29,27 @@ from .metric_config import BusinessConfig
 
 # ---------------------------------------------------------------- 导出
 
+def csv_text(columns: Sequence[str], rows: Sequence[Sequence]) -> str:
+    """把结果序列化为 CSV 文本（UTF-8 BOM，Excel 打开不乱码），不写文件。
+
+    `POST /api/query/csv` 用它直接返回附件流：服务端不落盘、不接受路径参数，
+    与反馈坏例导出端点保持同一安全约定。
+    """
+    import io
+    buf = io.StringIO(newline="")
+    w = csv.writer(buf)
+    if columns:
+        w.writerow(list(columns))
+    for r in rows:
+        w.writerow(list(r))
+    return "\ufeff" + buf.getvalue()
+
+
 def export_csv(path: str | Path, columns: Sequence[str], rows: Sequence[Sequence]) -> str:
-    """导出结果为 CSV（UTF-8 BOM，Excel 打开不乱码）。"""
+    """导出结果为 CSV 文件（复用 `csv_text`，保持与附件流逐字一致的口径）。"""
     p = Path(path)
     p.parent.mkdir(parents=True, exist_ok=True)
-    with open(p, "w", encoding="utf-8-sig", newline="") as f:
-        w = csv.writer(f)
-        if columns:
-            w.writerow(list(columns))
-        for r in rows:
-            w.writerow(list(r))
+    p.write_text(csv_text(columns, rows), encoding="utf-8", newline="")
     return str(p)
 
 

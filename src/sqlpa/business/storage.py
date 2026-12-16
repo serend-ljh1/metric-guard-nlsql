@@ -8,9 +8,11 @@ sqlpa.business.storage
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import sqlite3
+from datetime import datetime
 import threading
 import time
 import uuid
@@ -22,8 +24,9 @@ _DB_PATH = Path(__file__).resolve().parents[3] / "data" / "app.db"
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (
     username   TEXT PRIMARY KEY,
-    password   TEXT NOT NULL,          -- 简单加盐哈希(非生产级，原型用)
+    password   TEXT NOT NULL,          -- PBKDF2-HMAC-SHA256 + 每用户随机盐
     role       TEXT NOT NULL DEFAULT 'analyst',
+    active     INTEGER NOT NULL DEFAULT 1,  -- 停用账号：保留审计归属，但禁止登录
     created_at TEXT NOT NULL
 );
 
@@ -89,6 +92,22 @@ CREATE TABLE IF NOT EXISTS feedback (
     comment     TEXT,
     created_at  TEXT NOT NULL
 );
+
+-- 坏例标注（人工 gold）：feedback 原行是用户原始反馈，不被标注改写；标注单独一行，
+-- 便于核对"谁在什么时候把哪条坏例标成了什么"。同一 feedback_id 可重标（覆盖当前值），
+-- 历史由审计表 append-only 记录（mode=annotation）。
+CREATE TABLE IF NOT EXISTS feedback_annotations (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    feedback_id  INTEGER NOT NULL UNIQUE,
+    q            TEXT NOT NULL,
+    expect       TEXT NOT NULL,           -- semantic / reject / out_of_scope
+    metric       TEXT,
+    dims_json    TEXT NOT NULL,           -- JSON list of 维度 key
+    note         TEXT,
+    annotated_by TEXT NOT NULL,
+    annotated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_feedback_annotations_fid ON feedback_annotations(feedback_id);
 
 CREATE TABLE IF NOT EXISTS favorites (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -221,6 +240,17 @@ CREATE TABLE IF NOT EXISTS analysis_traces (
 );
 CREATE INDEX IF NOT EXISTS idx_traces_aid ON analysis_traces(analysis_id);
 CREATE INDEX IF NOT EXISTS idx_traces_time ON analysis_traces(created_at);
+
+-- 主动异常巡检快照：定时脚本把一次巡检结果整批落库，前端只读最新一轮。
+-- 明确是"轮询快照"而非流式监控，避免把它说成实时告警。
+CREATE TABLE IF NOT EXISTS watch_snapshots (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    run_at       TEXT NOT NULL,
+    item_count   INTEGER NOT NULL DEFAULT 0,
+    alert_count  INTEGER NOT NULL DEFAULT 0,
+    items_json   TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_watch_time ON watch_snapshots(run_at);
 """
 
 
@@ -331,6 +361,7 @@ def _conn() -> sqlite3.Connection:
 
 # 轻量迁移：老库缺列时补齐（SQLite 的 ADD COLUMN 是廉价的元数据操作）
 _MIGRATIONS = [
+    ("users", "active", "INTEGER DEFAULT 1"),
     ("audit_logs", "llm_calls", "INTEGER DEFAULT 0"),
     ("audit_logs", "total_tokens", "INTEGER DEFAULT 0"),
     ("audit_logs", "cost", "REAL DEFAULT 0"),
@@ -431,10 +462,14 @@ def set_password(username: str, password: str) -> bool:
 
 
 def verify_user(username: str, password: str) -> Optional[str]:
-    """返回角色名或 None（校验通过且哈希是旧格式时顺带升级存储）。"""
+    """返回角色名或 None（停用账号/口令错误均拒绝；旧格式哈希顺带透明升级）。"""
     with _conn() as c:
-        row = c.execute("SELECT role,password FROM users WHERE username=?", (username,)).fetchone()
-    if not row or not verify_password(password, row["password"]):
+        row = c.execute(
+            "SELECT role,password,COALESCE(active,1) AS active FROM users WHERE username=?",
+            (username,)).fetchone()
+    if not row or not int(row["active"] or 0):
+        return None
+    if not verify_password(password, row["password"]):
         return None
     if needs_rehash(row["password"]):
         set_password(username, password)      # 透明升级：用户无感
@@ -443,7 +478,54 @@ def verify_user(username: str, password: str) -> Optional[str]:
 
 def list_users() -> list:
     with _conn() as c:
-        return [dict(r) for r in c.execute("SELECT username,role,created_at FROM users").fetchall()]
+        return [dict(r) for r in c.execute(
+            "SELECT username,role,COALESCE(active,1) AS active,created_at "
+            "FROM users ORDER BY created_at, username").fetchall()]
+
+
+def update_user(username: str, role: Optional[str] = None,
+                password: Optional[str] = None, active: Optional[bool] = None) -> bool:
+    """管理员改账号：角色 / 口令 / 启用状态（只改传入的字段）。
+
+    任一字段变更都同时撤销该用户的全部登录会话：旧 token 不能继续携带旧角色/
+    停用前身份访问，必须重新登录。否则会话表里存的是登录时快照，降级/停用/
+    重置口令后旧会话仍按原权限生效直到 TTL 过期。
+    """
+    sets, args = [], []
+    if role is not None:
+        sets.append("role=?")
+        args.append(role)
+    if password is not None:
+        sets.append("password=?")
+        args.append(_hash_pwd(password))
+    if active is not None:
+        sets.append("active=?")
+        args.append(1 if active else 0)
+    if not sets:
+        return False
+    args.append(username)
+    with _conn() as c:
+        cur = c.execute(f"UPDATE users SET {', '.join(sets)} WHERE username=?", args)
+        if cur.rowcount <= 0:
+            return False
+        c.execute("DELETE FROM sessions WHERE username=?", (username,))
+        return True
+
+
+def delete_user(username: str) -> bool:
+    """删除账号并同时撤销其登录会话，避免停用/删除后旧 token 仍可用。"""
+    with _conn() as c:
+        c.execute("DELETE FROM sessions WHERE username=?", (username,))
+        cur = c.execute("DELETE FROM users WHERE username=?", (username,))
+        return cur.rowcount > 0
+
+
+def count_active_admins() -> int:
+    """仍可登录的 admin 数：删除/降级最后一个管理员前必须检查。"""
+    with _conn() as c:
+        row = c.execute("SELECT COUNT(*) AS n FROM users "
+                        "WHERE role='admin' AND COALESCE(active,1)=1").fetchone()
+    return int(row["n"]) if row else 0
 
 
 def ensure_default_users() -> None:
@@ -493,15 +575,25 @@ def create_session(username: str, role: str, ttl_seconds: Optional[float] = None
 
 
 def get_session(token: Optional[str]) -> Optional[dict]:
-    """按 token 取有效会话（过期/不存在 → None）。纯读，不在请求热路径上写库。"""
+    """按 token 取有效会话（过期/不存在/用户已停用 → None）。纯读，不在请求热路径上写库。
+
+    角色与启用状态以 users 表当前值为准，不信任会话行里登录时的快照：
+    即使某些路径漏掉了会话撤销，被停用/降级的账号也不能继续用旧 token 访问。
+    """
     if not token:
         return None
     with _conn() as c:
-        row = c.execute("SELECT token,username,role,expires_at FROM sessions WHERE token=?",
-                        (token,)).fetchone()
+        row = c.execute(
+            "SELECT s.token AS token, s.username AS username, s.expires_at AS expires_at, "
+            "       u.role AS role, COALESCE(u.active, 1) AS active "
+            "FROM sessions s JOIN users u ON u.username = s.username "
+            "WHERE s.token=?", (token,)).fetchone()
     if not row or float(row["expires_at"]) < time.time():
         return None
-    return dict(row)
+    if not int(row["active"] or 0):
+        return None
+    return {"token": row["token"], "username": row["username"],
+            "role": row["role"], "expires_at": row["expires_at"]}
 
 
 def delete_session(token: Optional[str]) -> bool:
@@ -510,6 +602,34 @@ def delete_session(token: Optional[str]) -> bool:
         return False
     with _conn() as c:
         return c.execute("DELETE FROM sessions WHERE token=?", (token,)).rowcount > 0
+
+
+def list_sessions(username: str, current_token: Optional[str] = None) -> List[dict]:
+    """列出某用户**未过期**的会话（多设备管理用）。
+
+    刻意不返回 token 明文：只给短指纹 id + 创建/到期时间 + 是否本次会话，
+    避免列表接口变成"凭据泄漏面"。按创建时间倒序（最近登录在前）。
+    """
+    if not username:
+        return []
+    now = time.time()
+    with _conn() as c:
+        rows = c.execute(
+            "SELECT token, created_at, expires_at FROM sessions "
+            "WHERE username=? AND expires_at > ? ORDER BY created_at DESC",
+            (username, now)).fetchall()
+    return [{"id": hashlib.sha256((r["token"] or "").encode()).hexdigest()[:8],
+             "created_at": r["created_at"], "expires_at": r["expires_at"],
+             "current": bool(current_token) and r["token"] == current_token}
+            for r in rows]
+
+
+def delete_user_sessions(username: str) -> int:
+    """撤销某用户全部会话（「登出所有设备」）；返回撤销条数。"""
+    if not username:
+        return 0
+    with _conn() as c:
+        return c.execute("DELETE FROM sessions WHERE username=?", (username,)).rowcount
 
 
 # ================= 会话记忆 / 限速（持久化） =================
@@ -956,6 +1076,112 @@ def export_badcases(path: str) -> int:
     return n
 
 
+# 评测集（evaluation/business_questions.jsonl）的字段契约。导出端点只给**空壳模板**：
+# q 是问题原文（字段映射，不是判分真值），expect/metric/dims/note 属于 gold，必须人工标注。
+EVAL_CASE_SCHEMA = ("q", "expect", "metric", "dims", "note")
+
+
+def badcases_as_jsonl(rating: int = -1, limit: int = 500) -> Tuple[str, int]:
+    """把反馈坏例序列化为 **JSONL 文本**（不落盘），供 API 以附件流返回。
+
+    与 `export_badcases(path)` 的区别（后者保留给脚本/离线使用）：
+      - 不写服务器文件：端点不接受任何路径参数，消除路径穿越与服务端残留文件；
+      - 每行显式带 `needs_annotation=True` 与 `eval_schema_hint` —— 这是**待标注候选集**，
+        不是可直接执行的评测集。feedback 行没有 gold（expect/metric/dims），系统绝不推断，
+        否则就是把「用户点踩」伪装成「已标注真值」，评测数字会失真。
+      - 人工补齐 eval_schema_hint 的 gold 字段后，才能并入 business_questions.jsonl 跑回归。
+    """
+    rows = list_feedback(rating=rating, limit=max(1, min(int(limit), 500)))
+    lines = []
+    for r in rows:
+        rec = dict(r)
+        rec["needs_annotation"] = True
+        rec["eval_schema_hint"] = {
+            "q": r.get("user_input") or "",   # 问题原文：字段映射，非 gold
+            "expect": None,                   # gold：需人工标注（semantic/unsafe/...）
+            "metric": None,                   # gold：需人工标注（已登记指标 key 或 None）
+            "dims": None,                    # gold：需人工标注（维度列表）
+            "note": None,
+        }
+        lines.append(json.dumps(rec, ensure_ascii=False))
+    return ("\n".join(lines) + ("\n" if lines else "")), len(rows)
+
+
+# ---- 坏例标注（人工 gold）----
+# 用户点踩只说明"这条回答不好"，不说明正确答案是什么。gold 必须由人填，
+# 且只接受评测集已在用的 expect 取值域；metric/dims 的登记校验在 API 层做
+# （`sqlpa.business.annotation.validate_gold`），库层只负责存取与序列化。
+ANNOTATION_EXPECTS = ("semantic", "reject", "out_of_scope")
+
+
+def annotation_queue(limit: int = 200) -> list:
+    """未标注的坏例（rating=-1 且无标注）：admin 标注队列的数据源。"""
+    lim = max(1, min(int(limit), 500))
+    with _conn() as c:
+        rows = c.execute(
+            "SELECT f.* FROM feedback f LEFT JOIN feedback_annotations a "
+            "ON a.feedback_id=f.id WHERE f.rating=-1 AND a.id IS NULL "
+            "ORDER BY f.created_at DESC, f.id DESC LIMIT ?", (lim,)).fetchall()
+    return [dict(r) for r in rows]
+
+
+def list_annotations(limit: int = 200) -> list:
+    """已标注坏例（含原反馈上下文），按最近标注时间倒序。"""
+    lim = max(1, min(int(limit), 500))
+    with _conn() as c:
+        rows = c.execute(
+            "SELECT a.*, f.user_input, f.comment AS feedback_comment, "
+            "f.generated_sql, f.rating FROM feedback_annotations a "
+            "JOIN feedback f ON f.id=a.feedback_id "
+            "ORDER BY a.annotated_at DESC, a.id DESC LIMIT ?", (lim,)).fetchall()
+    out = []
+    for r in rows:
+        d = dict(r)
+        try:
+            d["dims"] = json.loads(d.pop("dims_json") or "[]")
+        except (ValueError, TypeError):
+            d["dims"] = []
+        out.append(d)
+    return out
+
+
+def upsert_annotation(feedback_id: int, q: str, expect: str, metric: Optional[str],
+                      dims: List[str], note: str, annotated_by: str) -> bool:
+    """写入或修正一条人工标注；feedback 原行不被改写。"""
+    dims_json = json.dumps([str(d) for d in (dims or [])], ensure_ascii=False)
+    with _conn() as c:
+        if not c.execute("SELECT id FROM feedback WHERE id=?", (feedback_id,)).fetchone():
+            return False
+        c.execute(
+            """INSERT INTO feedback_annotations
+               (feedback_id,q,expect,metric,dims_json,note,annotated_by,annotated_at)
+               VALUES(?,?,?,?,?,?,?,?)
+               ON CONFLICT(feedback_id) DO UPDATE SET
+                 q=excluded.q, expect=excluded.expect, metric=excluded.metric,
+                 dims_json=excluded.dims_json, note=excluded.note,
+                 annotated_by=excluded.annotated_by, annotated_at=excluded.annotated_at""",
+            (int(feedback_id), q, expect, metric, dims_json, note or "",
+             annotated_by, _now()))
+    return True
+
+
+def annotated_as_jsonl(limit: int = 500) -> Tuple[str, int]:
+    """把已标注用例序列化为 **与 business_questions.jsonl 同构** 的 JSONL（不落盘）。
+
+    每行只输出评测契约字段（q/expect/metric/dims/note），不带 needs_annotation 等
+    导出期标记 —— 这是可直接并入评测集的**人工标注**结果，不是待标注候选集。
+    并入动作仍由离线脚本 `tools/merge_annotations.py` 显式完成（去重 dry-run）。
+    """
+    lines = []
+    for r in list_annotations(limit=limit):
+        rec = {"q": r.get("q") or "", "expect": r.get("expect"),
+               "metric": r.get("metric"), "dims": r.get("dims") or []}
+        if r.get("note"):
+            rec["note"] = r["note"]
+        lines.append(json.dumps(rec, ensure_ascii=False))
+    return ("\n".join(lines) + ("\n" if lines else "")), len(lines)
+
+
 # ================= 收藏 =================
 def add_favorite(username: str, title: str, user_input: str, generated_sql: str) -> None:
     with _conn() as c:
@@ -1069,6 +1295,33 @@ def _decode_trace(row) -> dict:
         rec["final"] = json.loads(rec.pop("final_json") or "null")
     except Exception:  # noqa: BLE001
         rec["final"] = None
+    return rec
+
+
+# ================= 主动异常巡检快照 ================
+def save_watch_snapshot(items: list) -> dict:
+    """整批写入一轮巡检快照（items 为 check_subscriptions 的结果）。"""
+    run_at = datetime.now().isoformat(timespec="seconds")
+    alerts = sum(1 for x in items if x.get("status") == "alert")
+    with _conn() as c:
+        cur = c.execute(
+            "INSERT INTO watch_snapshots(run_at,item_count,alert_count,items_json) VALUES(?,?,?,?)",
+            (run_at, len(items), alerts, json.dumps(items, ensure_ascii=False, default=str)))
+        sid = cur.lastrowid
+    return {"id": sid, "run_at": run_at, "item_count": len(items), "alert_count": alerts}
+
+
+def latest_watch_snapshot() -> Optional[dict]:
+    """取最新一轮巡检快照（含明细）；无快照返回 None。"""
+    with _conn() as c:
+        row = c.execute("SELECT * FROM watch_snapshots ORDER BY id DESC LIMIT 1").fetchone()
+    if not row:
+        return None
+    rec = dict(row)
+    try:
+        rec["items"] = json.loads(rec.pop("items_json") or "[]")
+    except Exception:  # noqa: BLE001
+        rec["items"] = []
     return rec
 
 

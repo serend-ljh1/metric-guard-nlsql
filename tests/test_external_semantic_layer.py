@@ -183,10 +183,12 @@ def test_no_cross_length_metric_substitution_for_unsupported_dim():
 
 # ---------------------------------------------------------------- 向后兼容
 
-def test_olist_default_config_keeps_builtin_chinese_keywords():
-    """未声明 `matcher_keywords` 的域行为不变（内置中文词表 + 无取值闸）。"""
+def test_olist_default_config_keywords_live_in_yaml():
+    """Olist 口语关键词由 business_config.yaml 声明（不再硬编码在 matcher）。"""
     cfg = load_config()
     assert not (cfg.matcher_keywords or {}).get("filter_values")
+    mkw = (cfg.matcher_keywords or {}).get("metrics") or {}
+    assert {"gmv", "repurchase_rate", "repurchase_cycle", "ltv"} <= set(mkw)
     r = mm.match("每个州的GMV", cfg)
     assert r.matched and r.metric_key == "gmv" and r.dims == ["state"]
     # 没有取值词表时，"未知专有名词"闸不生效（无从判断认不认识）

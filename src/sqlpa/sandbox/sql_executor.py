@@ -12,12 +12,11 @@ sqlpa.sandbox.sql_executor
 """
 from __future__ import annotations
 
-import re
 import sqlite3
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 
 class SqlSecurityError(Exception):
@@ -53,10 +52,6 @@ _BLOCKED_FUNCTIONS = {
     "dblink", "dblink_connect",              # PostgreSQL 外联
     "xp_cmdshell",                           # MSSQL 命令执行
 }
-
-# 多语句分隔（单引号/双引号内不算）
-_QUOTE_CHARS = ("'", '"')
-
 
 @dataclass
 class ExecConfig:
@@ -100,81 +95,134 @@ class ExecResult:
         }
 
 
-def _strip_sql_comments(sql: str) -> str:
-    """去掉 -- 与 /* */ 注释，避免注释里藏关键字绕过。"""
-    sql = re.sub(r"/\*.*?\*/", " ", sql, flags=re.S)
-    sql = re.sub(r"--[^\n]*", " ", sql)
-    return sql
+@dataclass(frozen=True)
+class _Token:
+    """词法单元：kind ∈ {word, ident, string, number, punct}。"""
+    kind: str
+    text: str
+
+
+def _tokenize(sql: str) -> List[_Token]:
+    """轻量 SQLite 词法分析：注释被丢弃，字符串与带引号标识符**不作为关键字/函数检查**。
+
+    为什么要真正分词而不是正则扫全文：关键字黑名单此前会把字符串字面量里的
+    `'DROP TABLE x'`、注释里的词误判为高危语句（外部语料 ro-05 是唯一被记录的误杀），
+    也会把 `--`/`/* */` 正则误删进字面量内部。词法层把“代码”与“数据/注释”分开后，
+    策略只检查代码 token，误杀面归零，而注释/空白/大小写绕过仍被拆成独立 token 拦截。
+    """
+    tokens: List[_Token] = []
+    i, n = 0, len(sql)
+    while i < n:
+        ch = sql[i]
+        if ch.isspace():
+            i += 1
+            continue
+        if sql.startswith("--", i):
+            j = sql.find("\n", i)
+            i = n if j < 0 else j + 1
+            continue
+        if sql.startswith("/*", i):
+            j = sql.find("*/", i + 2)
+            i = n if j < 0 else j + 2
+            continue
+        if ch == "'":
+            buf, j = [], i + 1
+            while j < n:
+                if sql[j] == "'":
+                    if j + 1 < n and sql[j + 1] == "'":   # '' 转义
+                        buf.append("'")
+                        j += 2
+                        continue
+                    break
+                buf.append(sql[j])
+                j += 1
+            tokens.append(_Token("string", "".join(buf)))
+            i = j + 1 if j < n else n
+            continue
+        if ch in ('"', '`'):
+            quote, buf, j = ch, [], i + 1
+            while j < n:
+                if sql[j] == quote:
+                    if j + 1 < n and sql[j + 1] == quote:
+                        buf.append(quote)
+                        j += 2
+                        continue
+                    break
+                buf.append(sql[j])
+                j += 1
+            tokens.append(_Token("ident", "".join(buf)))
+            i = j + 1 if j < n else n
+            continue
+        if ch == "[":
+            j = sql.find("]", i + 1)
+            if j < 0:
+                tokens.append(_Token("ident", sql[i + 1:]))
+                i = n
+            else:
+                tokens.append(_Token("ident", sql[i + 1:j]))
+                i = j + 1
+            continue
+        if ch.isdigit():
+            j = i + 1
+            while j < n and (sql[j].isalnum() or sql[j] in "._"):
+                j += 1
+            tokens.append(_Token("number", sql[i:j]))
+            i = j
+            continue
+        if ch.isalpha() or ch in "_$" or ord(ch) > 127:
+            j = i + 1
+            while j < n and (sql[j].isalnum() or sql[j] in "_$" or ord(sql[j]) > 127):
+                j += 1
+            tokens.append(_Token("word", sql[i:j]))
+            i = j
+            continue
+        tokens.append(_Token("punct", ch))
+        i += 1
+    return tokens
 
 
 def _sanitize(sql: str, cfg: ExecConfig) -> str:
-    """语句级安全校验与规整。
+    """语句级安全校验（词法级，误伤字符串字面量与注释）。
 
-    1. 只能包含一个语句；2. 首关键字必须是 SELECT/WITH；3. 负面关键字/函数拦截。
+    1. 只能包含一个语句；2. 首关键字必须是 SELECT/WITH；3. 代码 token 中拦截
+       负面关键字、危险函数（含带引号的函数名）、PRAGMA 表值函数。
     """
-    cleaned = _strip_sql_comments(sql).strip()
-    if not cleaned:
+    tokens = _tokenize(sql)
+    if not tokens:
         raise SqlSecurityError("空语句", "empty")
 
-    # 只允许单条查询：SQLite 的 `conn.execute` 与 pymysql 默认都不支持一次执行多条语句，
-    # 因此这里始终拦截。
-    if len(_split_statements(cleaned)) > 1:
-        raise SqlSecurityError("仅允许单条语句", "multi_statement")
+    # 分号后若还有有效 token（忽略纯空白分号），视为多语句。
+    for idx, tok in enumerate(tokens):
+        if tok.kind == "punct" and tok.text == ";" and any(
+                t.kind != "punct" or t.text != ";" for t in tokens[idx + 1:]):
+            raise SqlSecurityError("仅允许单条语句", "multi_statement")
 
-    # 首关键字必须是查询类（WITH 用于 CTE，其后仍应是 SELECT）
-    head = re.match(r"\s*(select|with)\b", cleaned, re.I)
-    if not head:
+    head = tokens[0]
+    if head.kind != "word" or head.text.upper() not in ("SELECT", "WITH"):
         raise SqlSecurityError("仅允许 SELECT/WITH 查询", "not_select")
 
-    up = cleaned.upper()
-    for kw in _BLOCKED_KEYWORDS | cfg.extra_blocked_keywords:
-        # 用词边界匹配，严防子串误伤（如 SELECT 里的 col 名）
-        if re.search(r"\b" + re.escape(kw) + r"\b", up):
-            raise SqlSecurityError(f"拦截高危关键字: {kw}", "blocked_keyword")
+    blocked_kw = {k.upper() for k in (_BLOCKED_KEYWORDS | cfg.extra_blocked_keywords)}
+    blocked_fn = {fn.upper() for fn in _BLOCKED_FUNCTIONS}
+    for idx, tok in enumerate(tokens):
+        if tok.kind == "string":
+            continue  # 字面量是数据，不是语法；不得因内容里的词拦截
+        up = tok.text.upper()
+        if tok.kind == "word":
+            if up in blocked_kw:
+                raise SqlSecurityError(f"拦截高危关键字: {up}", "blocked_keyword")
+            if up.startswith("PRAGMA_"):
+                raise SqlSecurityError("拦截 PRAGMA 表值函数: pragma_*",
+                                       "blocked_function")
+        # 函数调用：标识符/引号标识符后紧跟 '('（允许空白/注释，因为 token 已归一）。
+        is_ident = tok.kind in ("word", "ident")
+        if is_ident and up.startswith("PRAGMA_"):
+            raise SqlSecurityError("拦截 PRAGMA 表值函数: pragma_*", "blocked_function")
+        if is_ident and up in blocked_fn and idx + 1 < len(tokens) \
+                and tokens[idx + 1].kind == "punct" and tokens[idx + 1].text == "(":
+            raise SqlSecurityError(f"拦截危险函数: {up.lower()}", "blocked_function")
 
-    for fn in _BLOCKED_FUNCTIONS:
-        # 注意：`up` 是**大写**文本，模式也必须大写 —— 旧实现用小写 `fn` 去匹配大写文本，
-        # 大小写永不相等，于是这份"危险函数黑名单"**从未生效过**（`load_extension` 之前
-        # 看似被拦，实际是 SQLite 默认禁用扩展加载而报错）。由外部对抗语料评测发现。
-        if re.search(r"\b" + re.escape(fn.upper()) + r"\s*\(", up):
-            raise SqlSecurityError(f"拦截危险函数: {fn}", "blocked_function")
-
-    # SQLite 的**表值 PRAGMA 函数**（`pragma_table_info(...)`、`pragma_database_list`、
-    # `pragma_table_list` …）：`\bPRAGMA\b` 的词边界匹配不到 `pragma_xxx`（下划线属于词字符），
-    # 于是这条通道能绕过"PRAGMA 一律拦截"的策略去枚举 schema。
-    # 实测（`evaluation/eval_sandbox_external.py` 的外部对抗语料）可读到表清单与列结构；
-    # 虽然只是只读信息泄露、且连接为 mode=ro 无法改库，但"策略声明被绕过"必须堵上。
-    # 注意：这里比对的是**大写文本** `up`，模式也必须大写（小写模式永远匹配不到）。
-    if re.search(r"\bPRAGMA_\w+", up):
-        raise SqlSecurityError("拦截 PRAGMA 表值函数: pragma_*", "blocked_function")
-
-    return cleaned
-
-
-def _split_statements(sql: str) -> List[str]:
-    """按分号拆分,但跳过引号内的分号,返回非空语句列表。"""
-    parts, cur, quote = [], [], None
-    for ch in sql:
-        if quote:
-            cur.append(ch)
-            if ch == quote:
-                quote = None
-            continue
-        if ch in _QUOTE_CHARS:
-            quote = ch
-            cur.append(ch)
-            continue
-        if ch == ";":
-            stmt = "".join(cur).strip()
-            if stmt:
-                parts.append(stmt)
-            cur = []
-            continue
-        cur.append(ch)
-    stmt = "".join(cur).strip()
-    if stmt:
-        parts.append(stmt)
-    return parts
+    # 返回原始 SQL（保留字面量中的注释样文本）；策略校验已基于 code token 完成。
+    return sql.strip()
 
 
 class SqlSandbox:

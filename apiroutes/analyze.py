@@ -10,7 +10,7 @@ from typing import Dict, List, Optional
 from fastapi import APIRouter, Header, HTTPException
 
 from .deps import (AnalyzeIn, ROOT, _bind_asof, _cfg, _db_path, _identify, _llm,
-                   _rate_limit, _sandbox, _session_guard)
+                   _rate_limit, _resolve_role, _sandbox, _session_guard, _session_memory)
 
 router = APIRouter()
 
@@ -132,9 +132,21 @@ def api_analyze_trace(analysis_id: str, x_api_token: Optional[str] = Header(defa
     return t
 
 
+@router.get("/api/analyze/session-memory")
+def api_analyze_session_memory(session_id: str = "", x_api_token: Optional[str] = Header(default=None)):
+    """只读回显当前会话记忆（metric/time_spec/dims/last_drill），让多轮追问可解释。
+
+    键含调用者身份，换凭据读不到别人的记忆；返回副本，前端改动不会污染共享 dict。
+    """
+    ident = _identify(x_api_token, "analyst")
+    mem = _session_memory(session_id or None, ident["caller"])
+    return {"session_id": session_id, "memory": dict(mem)}
+
+
 @router.get("/api/analyze/chart-template")
-def api_analyze_chart_template():
+def api_analyze_chart_template(x_api_token: Optional[str] = Header(default=None)):
     """ECharts 可视化模板说明：前端据此渲染归因瀑布/主因占比/下钻树/因子占比。"""
+    _resolve_role(x_api_token, "analyst")
     return {"summary": "归因瀑布(waterfall)/主因占比(share)/下钻树(tree)/因子占比(factors) 见 /api/analyze 返回的 final.chart"}
 
 

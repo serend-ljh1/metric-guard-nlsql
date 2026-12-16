@@ -245,6 +245,12 @@ def upsert_dimension(dim: Dict, editing_key: str = "",
         return False, "；".join(errs)
     d = {"key": dim["key"].strip(), "name": dim["name"].strip(),
          "sql_fragment": dim["sql_fragment"].strip()}
+    # 未识别字段（如 labels 业务可读名映射）原样带过去：与 upsert_metric 同一条不变量
+    # 「在指标中心保存一次，不该静默丢字段」。页面编辑维度时若不带回 labels 就会抹掉
+    # 州代码/状态值的中文展示名，属于典型的数据损坏。
+    for k, v in dim.items():
+        if k not in d and k != "editing_key":
+            d[k] = v
     dims = data.setdefault("dimensions", [])
     if editing_key:
         dims[:] = [x for x in dims if x.get("key") != editing_key]

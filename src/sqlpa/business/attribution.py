@@ -403,6 +403,184 @@ def significance_test(current: Sequence[float], previous: Sequence[float],
             "note": "Welch z 检验（日粒度均值差异）；近似检验，仅用于抑制告警噪声"}
 
 
+# ------------------------------------------------- 分段显著性（surprise）
+
+def _surprise_conf() -> Tuple[float, int]:
+    """显著性阈值与最少历史点数（settings.yaml 可调，缺省用默认值）。"""
+    return (float(_config.get("attribution.surprise_z_threshold", 2.0)),
+            int(_config.get("attribution.surprise_min_hist", 3)))
+
+
+def _is_full_month(win: Tuple[datetime.date, datetime.date]) -> bool:
+    """窗口是否为完整自然月（1 号 ~ 次月 1 号）。"""
+    return (win[0].day == 1 and win[1].day == 1
+            and 28 <= (win[1] - win[0]).days <= 31)
+
+
+def _segment_surprise(cfg: BusinessConfig, db: sqlite3.Connection, metric, dim: str,
+                      join_dims: List[str], delta: Dict,
+                      cur_win: Tuple[datetime.date, datetime.date],
+                      prev_win: Tuple[datetime.date, datetime.date],
+                      comp: str,
+                      extra_wheres: Optional[List[str]] = None
+                      ) -> Tuple[Optional[Dict[str, Dict]], Optional[str]]:
+    """分段显著性：z = |分段 delta| ÷ 该分段**历史相邻月 delta** 的 pstdev。
+
+    贡献量回答"谁动得多"，显著性回答"这段的波动对它自己的历史算不算异常"——
+    两者正交：SP 跌 91k 可能在它自身历史波动之内（常规大段），
+    MG 跌 60k 可能是 4σ（异常段）。诊断主因应优先看异常段。
+
+    只在**整月环比**下给出：历史尺子必须是同口径的月度环比序列。
+    同比只有 ~2 年历史、滚动窗口没有整月粒度，都算不出可信 std →
+    返回 (None, 原因)，调用方把该维 surprise 置 None 并如实说明，不硬凑。
+
+    返回 ({分段: {"z", "surprise", "hist_points", ...}}, None) 或 (None, 不支持的原因)。
+    """
+    if comp != COMPARISON_MOM:
+        return None, "显著性仅支持环比口径（同比历史样本不足，算不出可信的月度波动尺子）"
+    if not (_is_full_month(cur_win) and _is_full_month(prev_win)):
+        return None, "显著性仅支持完整自然月窗口（滚动窗口没有整月粒度的历史序列）"
+    z_thr, min_hist = _surprise_conf()
+    frag = cfg.dimensions[dim].sql_fragment
+    wheres = [metric.where_core] if metric.where_core not in ("", "1=1") else []
+    wheres.extend(extra_wheres or [])
+    wheres.append(f"o.order_purchase_timestamp < '{cur_win[0].isoformat()}'")
+    sql = (f"SELECT strftime('%Y-%m', o.order_purchase_timestamp) AS m, {frag} AS d, "
+           f"{metric.metric_expr} AS v\n{metric_source(cfg, metric, join_dims)}\n"
+           f"WHERE " + " AND ".join(wheres) + "\nGROUP BY m, d")
+    try:
+        rows = db.execute(sql).fetchall()
+    except Exception as e:  # noqa: BLE001
+        return None, f"历史序列查询失败：{e}"
+    monthly: Dict[str, Dict[str, float]] = {}
+    for mo, seg, v in rows:
+        monthly.setdefault(seg, {})[mo] = float(v or 0.0)
+    out: Dict[str, Dict] = {}
+    for seg, d in delta.items():
+        vals = monthly.get(seg, {})
+        months = sorted(vals)
+        hist = [vals[months[i + 1]] - vals[months[i]] for i in range(len(months) - 1)]
+        if len(hist) < min_hist:
+            out[seg] = {"z": None, "surprise": None, "hist_points": len(hist),
+                        "note": f"历史环比点不足（{len(hist)}<{min_hist}），无法计算显著性"}
+            continue
+        std = statistics.pstdev(hist)
+        if std <= 0:
+            out[seg] = {"z": None, "surprise": None, "hist_points": len(hist),
+                        "note": "历史环比无方差，z 不可定义"}
+            continue
+        z = abs(float(d)) / std
+        out[seg] = {"z": round(z, 3), "surprise": bool(z >= z_thr),
+                    "hist_points": len(hist), "hist_std": round(std, 4)}
+    return out, None
+
+
+def _annotate_surprise(cfg: BusinessConfig, db: sqlite3.Connection, metric,
+                       result: Dict, base_join_dims: List[str],
+                       cur_win: Tuple[datetime.date, datetime.date],
+                       prev_win: Tuple[datetime.date, datetime.date],
+                       comp: str,
+                       path: Optional[List[Dict]] = None,
+                       db_path: Optional[str] = None
+                       ) -> Tuple[Optional[Dict], List[Dict]]:
+    """给 analyze/drill 结果的每个分段挂显著性标注（**只加字段，不改排序**）。
+
+    - ``result["dims"][i]["surprise"]``：{分段: {z, surprise, hist_points}}；
+      算不出时该维写 ``surprise_note`` 说明原因（同比/滚动窗/历史不足/查询失败）。
+    - ``top_contributors`` 每条回挂 ``z_score`` / ``surprise``。
+    - 返回 (surprise_meta, abnormal_drivers)：z≥阈值的分段按 |z| 降序（最多 10 条），
+      供结论/工单/前端优先呈现"异常段"。
+
+    性能：每个维度的历史月度序列是一条全表 GROUP BY（全量库单维 ~1.6s），
+    串行跑两维会把 analyze 拖慢数倍。这里按维度**并行**（与维度拆解同一套
+    「按文件路径开独立只读连接」的做法），不改变任何 SQL 或 z 值。
+    延迟敏感场景可用 ``attribution.surprise_enabled=false`` 整层关闭（零额外开销）。
+    """
+    raw = _config.get("attribution.surprise_enabled", True)
+    enabled = (raw if isinstance(raw, bool)
+               else str(raw).strip().lower() not in ("false", "0", "no", "off"))
+    if not enabled:
+        result["surprise_disabled"] = True
+        return None, []
+
+    z_thr, min_hist = _surprise_conf()
+    path_wheres: List[str] = []
+    if path:
+        from .compiler import render_filter
+        for seg in path:
+            d, v = seg.get("dim"), seg.get("value")
+            if d in cfg.filter_templates:
+                path_wheres.append(render_filter(cfg, d, v))
+
+    tasks = []
+    for row in result.get("dims") or []:
+        dim = row.get("dim")
+        if dim not in cfg.dimensions or not row.get("delta"):
+            continue
+        join_dims = list(dict.fromkeys([dim] + list(base_join_dims or [])))
+        tasks.append((row, dim, join_dims))
+
+    def _one(task):
+        row, dim, join_dims = task
+        conn, own = db, False
+        if db_path:
+            try:
+                conn = sqlite3.connect(db_path)
+                own = True
+            except Exception as e:  # noqa: BLE001
+                return row, None, f"历史序列连接失败：{e}"
+        try:
+            seg_z, why = _segment_surprise(cfg, conn, metric, dim, join_dims,
+                                           row["delta"], cur_win, prev_win, comp,
+                                           path_wheres)
+            return row, seg_z, why
+        except Exception as e:  # noqa: BLE001
+            # 单维失败只影响该维标注：显式给原因，不阻塞主归因、不让异常吞掉
+            return row, None, f"历史序列计算失败：{e}"
+        finally:
+            if own:
+                conn.close()
+
+    if db_path and len(tasks) > 1:
+        with ThreadPoolExecutor(max_workers=min(len(tasks), 8)) as ex:
+            computed = list(ex.map(_one, tasks))
+    else:
+        computed = [_one(t) for t in tasks]
+
+    abnormal: List[Dict] = []
+    any_supported = False
+    for row, seg_z, why in computed:
+        dim = row.get("dim")
+        if seg_z is None:
+            row["surprise_note"] = why
+            continue
+        any_supported = True
+        row["surprise"] = seg_z
+        for seg, info in seg_z.items():
+            if info.get("surprise"):
+                d_val = row["delta"].get(seg)
+                abnormal.append({"dim": dim, "dim_name": _dim_name(cfg, dim),
+                                 "key": seg, "key_label": _dim_label(cfg, dim, seg),
+                                 "delta": d_val, "z_score": info["z"],
+                                 "desc": f"{_dim_name(cfg, dim)}「{_dim_label(cfg, dim, seg)}」"
+                                         f"变化{(d_val or 0):+.2f}，"
+                                         f"为自身历史波动的 {info['z']:.1f}σ"})
+    seg_z_by_dim = {row.get("dim"): row.get("surprise") for row in result.get("dims") or []}
+    for c in result.get("top_contributors") or []:
+        info = (seg_z_by_dim.get(c.get("dim")) or {}).get(c.get("key"))
+        if info:
+            c["z_score"] = info.get("z")
+            c["surprise"] = info.get("surprise")
+    abnormal.sort(key=lambda x: x["z_score"], reverse=True)
+    meta = None
+    if any_supported:
+        meta = {"z_threshold": z_thr, "min_hist_points": min_hist,
+                "basis": "分段历史相邻月 delta 的 pstdev（仅整月环比窗口）",
+                "note": "显著性是贡献量之外的第二把尺子：z≥阈值的分段标记为「异常段」，"
+                        "不改变 |delta| 贡献量排序"}
+    return meta, abnormal[:10]
+
+
 def analyze(cfg: BusinessConfig, db: sqlite3.Connection, metric_key: str,
             current_spec: str, previous_spec: Optional[str] = None,
             dims: Optional[List[str]] = None,
@@ -592,6 +770,15 @@ def analyze(cfg: BusinessConfig, db: sqlite3.Connection, metric_key: str,
         result["dims_skipped_reason"] = (
             "维度拆解需要文件型数据库（并行查询按文件路径开新连接）；"
             "当前连接无文件路径（如 :memory:），故 dims 为空")
+
+    # ---- 分段显著性标注（只加字段，|delta| 贡献量排序不变）----
+    surprise_meta, abnormal = _annotate_surprise(cfg, db, m, result, dims,
+                                                 cur_win, prev_win, comp,
+                                                 db_path=db_path)
+    if surprise_meta:
+        result["surprise_meta"] = surprise_meta
+    if abnormal:
+        result["abnormal_drivers"] = abnormal
 
     # ---- 统计护栏（放在最后：此处 db_path 与时间窗都已就绪）----
     # 只在"可加指标 + 判定异常"时计算，且只用于**抑制**噪声告警，不用来"证明"波动存在。
@@ -790,6 +977,20 @@ def drill(cfg: BusinessConfig, db: sqlite3.Connection, metric_key: str,
     out["top_contributors"] = sorted(contributors, key=lambda x: abs(x["delta"]), reverse=True)
     if dim_errors:
         out["dim_errors"] = dim_errors
+
+    # ---- 分段显著性标注（路径内历史尺子；只加字段，不改排序）----
+    path_dims = [s.get("dim") for s in (path or []) if s.get("dim") in cfg.dimensions]
+    try:
+        _surp_db_path = db.execute("PRAGMA database_list").fetchone()[2]
+    except Exception:  # noqa: BLE001
+        _surp_db_path = None
+    surprise_meta, abnormal = _annotate_surprise(cfg, db, m, out, path_dims,
+                                                 cur_win, prev_win, comp,
+                                                 path=path, db_path=_surp_db_path)
+    if surprise_meta:
+        out["surprise_meta"] = surprise_meta
+    if abnormal:
+        out["abnormal_drivers"] = abnormal
     return out
 
 
@@ -1119,6 +1320,11 @@ def summarize(result: Dict, llm=None) -> str:
     if errs:
         base += ("【注意】维度查询失败，未参与归因：" +
                  "；".join(f"{d}（{str(e)[:60]}）" for d, e in errs.items()) + "。")
+    # 异常段（显著超出自身历史波动）：诊断主因的优先候选，确定性拼进结论。
+    # 无异常段（或窗口不支持显著性）时本段不加，文案与旧版逐字一致。
+    ab = result.get("abnormal_drivers") or []
+    if ab:
+        base += ("其中显著异常的分段：" + "；".join(c["desc"] for c in ab[:3]) + "。")
 
     if llm is not None:
         prompt = ("你是业务归因分析助手。把以下结构化数据写成一句业务人员能看懂的话："
@@ -1154,7 +1360,13 @@ def notify_anomaly(cfg: BusinessConfig, result: Dict,
         # 比率/均值类指标的占比不适用（None）→ 不写占比，避免 abs(None) 抛错。
         share = c.get("pct_of_change")
         tail = f"（占{abs(share) * 100:.0f}%）" if share is not None else ""
-        reason_lines.append(f"  - {c['desc']}{tail}")
+        z = c.get("z_score")
+        z_tail = f"（{z:.1f}σ）" if c.get("surprise") and z is not None else ""
+        reason_lines.append(f"  - {c['desc']}{tail}{z_tail}")
+    ab = result.get("abnormal_drivers") or []
+    if ab:
+        reason_lines.append("显著异常分段：" + "、".join(
+            f"{c['dim_name']}「{c['key_label']}」({c['z_score']:.1f}σ)" for c in ab[:5]))
     comp_label = "同比" if result.get("comparison") == COMPARISON_YOY else "环比"
     reason_lines.append(f"比较口径: {comp_label}；当期范围: {result.get('current_spec')}；"
                         f"负责人: {owner}")

@@ -212,6 +212,48 @@ metrics:
     owner: 数据组-电商线
     version: v2
 
+  # ===== 客户生命周期 / 复购类 =====
+  # 口径说明（均为窗口内有效订单口径，取消订单不计）：
+  #   LTV            = 窗口内 GMV / 窗口内独立买家数（窗口内客均贡献，不是预测模型）
+  #   复购率          = 历史累计有效订单 >=2 的买家占比（客户级口径，不支持品类拆分）
+  #   复购周期        = 同一买家相邻有效订单间隔天数的均值（需 >=2 笔有效订单）
+  - key: ltv
+    name: 客户生命周期价值(LTV)
+    desc: 窗口内商品金额 / 窗口内独立买家数（客均贡献的轻量口径，非预测模型）
+    metric_expr: "SUM(oi.price) * 1.0 / NULLIF(COUNT(DISTINCT c.customer_unique_id), 0)"
+    from_clause: "FROM orders o"
+    join_clause: "JOIN order_items oi ON o.order_id=oi.order_id JOIN customers c ON o.customer_id=c.customer_id"
+    where_core: "o.order_status != 'canceled'"
+    weight_metric: unique_customer_count
+    support_dims: [dt, state, customer]
+    support_filters: [time_range, state]
+    owner: 数据组-增长线
+    version: v1
+
+  - key: repurchase_rate
+    name: 复购率
+    desc: 历史累计有效订单数 >=2 的买家占全部有效买家的比例（不支持时间窗，避免口径错位）
+    metric_expr: "COUNT(DISTINCT CASE WHEN rc.paid_orders >= 2 THEN c.customer_unique_id END) * 1.0 / NULLIF(COUNT(DISTINCT c.customer_unique_id), 0)"
+    from_clause: "FROM orders o"
+    join_clause: "JOIN customers c ON o.customer_id=c.customer_id JOIN (SELECT c2.customer_unique_id AS cuid, COUNT(DISTINCT o2.order_id) AS paid_orders FROM orders o2 JOIN customers c2 ON o2.customer_id=c2.customer_id WHERE o2.order_status != 'canceled' GROUP BY c2.customer_unique_id) rc ON rc.cuid=c.customer_unique_id"
+    where_core: "o.order_status != 'canceled'"
+    weight_metric: unique_customer_count
+    support_dims: [state]
+    support_filters: [state]
+    owner: 数据组-增长线
+    version: v1
+
+  - key: repurchase_cycle
+    name: 平均复购周期(天)
+    desc: 同一买家相邻有效订单间隔天数的均值（先按买家求均值，再对买家取均值；需至少两笔有效订单；不支持时间窗/品类）
+    metric_expr: "AVG(c.customer_cycle)"
+    from_clause: "FROM (SELECT t1.customer_unique_id AS customer_unique_id, t1.customer_state AS customer_state, AVG(t1.gap_days) AS customer_cycle FROM (SELECT c2.customer_unique_id AS customer_unique_id, c2.customer_state AS customer_state, julianday(o2.order_purchase_timestamp) - julianday(LAG(o2.order_purchase_timestamp) OVER (PARTITION BY c2.customer_unique_id ORDER BY o2.order_purchase_timestamp)) AS gap_days FROM orders o2 JOIN customers c2 ON o2.customer_id=c2.customer_id WHERE o2.order_status != 'canceled' AND o2.order_purchase_timestamp IS NOT NULL) t1 WHERE t1.gap_days IS NOT NULL GROUP BY t1.customer_unique_id, t1.customer_state) c"
+    where_core: "1=1"
+    support_dims: [state, customer]
+    support_filters: [state]
+    owner: 数据组-增长线
+    version: v1
+
   # ===== 商品 / 卖家类 =====
   - key: product_count
     name: 在售商品数
@@ -350,6 +392,8 @@ metrics:
 # dt 维度可按时间粒度改写（day/week/month/quarter），见 compiler.TIME_GRAINS
 dimensions:
   - {key: dt, name: 时间, sql_fragment: "DATE(o.order_purchase_timestamp)"}
+  # customer：独立买家粒度（customer_unique_id），用于复购周期/LTV 的客户明细。
+  - {key: customer, name: 客户, sql_fragment: "c.customer_unique_id"}
   # state：库里存的是 2 位巴西州代码（SP/RJ/MG…），业务人员读不懂 ——
   # 在语义层预置"代码 → 中文州名"映射，供结论/依据/图表/报告**展示**用；
   # 注意：过滤取值仍用原始代码（只改文案，不改 SQL 取值，否则会查空）。
@@ -468,6 +512,52 @@ derived_metrics:
     kind: share
     base: canceled_order_count
     owner: 数据组-品质线
+
+# ---------- 7) 口语关键词词表（Olist 域）----------
+# 从 metric_matcher.py 的内置表迁入：换域时只需改本段（section 整体替换内置表）。
+matcher_keywords:
+  metrics:
+    gmv: [gmv, 成交, 销售额, 总额, 交易额]
+    gross_revenue: [总营收, 含运费, 营收]
+    item_sales: [商品销售额, 商品金额]
+    avg_freight: [平均运费, 单均运费, 运费均值]
+    freight_cost: [运费总额, 运费合计, 物流总额, 运费, 物流费, 物流成本]
+    aov: [客单价, 单均, 平均每单, aov]
+    order_count: [订单数, 订单量, 多少单, 订单数量]
+    paid_order_count: [已支付订单, 支付订单]
+    canceled_order_count: [取消订单数, 取消的单]
+    item_count: [商品件数, 件数, 销量]
+    customer_count: [下单客户, 客户数, 买家数]
+    unique_customer_count: [独立买家, 去重买家, 购买用户数]
+    items_per_order: [每单件数, 客单结构]
+    ltv: [ltv, 生命周期价值, 客户终身价值, 客户生命周期价值, 客均消费, 客均贡献]
+    repurchase_rate: [复购率, 回购率, 重复购买率, 复购占比]
+    repurchase_cycle: [复购周期, 复购间隔, 复购时长, 平均复购天数]
+    product_count: [商品数, 在售商品, sku]
+    seller_count: [卖家, 商家数, 供应商数]
+    cancellation_rate: [取消率, 退货, 退款]
+    late_delivery_rate: [超时送达, 延迟送达, 晚到, 配送超时]
+    on_time_delivery_rate: [准时, 按时送达]
+    avg_delivery_days: [履约天数, 平均送达, 配送时长, 交付周期]
+    avg_review: [评分, 星级, 满意度]
+    positive_review_rate: [好评率, 好评]
+    negative_review_rate: [差评率, 差评]
+    review_count: [评价数, 评价条数]
+  dimensions:
+    category: [品类, 类别, 类目, 分类]
+    state: [州, 省, 省份]
+    status: [订单状态, 状态]
+    customer: [每个用户, 每个客户, 按用户, 按客户, 各用户, 各客户]
+    dt: [按天, 每日, 每天, 按月, 每月, 按周, 每周, 趋势]
+  grains:
+    month: [按月, 每月, 月度]
+    week: [按周, 每周, 周度]
+    quarter: [按季, 每季, 季度]
+    day: [按天, 每日, 每天, 日度]
+  derived:
+    "ratio@freight_cost/gmv": [运费占比, 运费率, 物流成本占比]
+    "ratio@gmv/item_count": [件单价, 平均件价]
+    "share@canceled_order_count": [取消占比, 取消订单占比]
 
 # ---------- 7) 角色表列权限 + 敏感字段掩码 ----------
 permissions:

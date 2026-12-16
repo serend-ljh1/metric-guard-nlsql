@@ -15,6 +15,7 @@ pytest 公共 fixture：
 """
 from __future__ import annotations
 
+import os
 import shutil
 import sqlite3
 import sys
@@ -28,7 +29,9 @@ sys.path.insert(0, str(ROOT))          # 让 `import api` 可用（api.py 在项
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "tools"))
 
-_TMP_BASE = ROOT / "._test_tmp"
+# 默认仍建在仓库内 ._test_tmp；受限环境（工作区批量删除被拦截）可用 SQLPA_TEST_TMP
+# 指向系统临时目录（用普通 mkdir，不用 mkdtemp —— 后者会收紧 ACL 导致 SQLite 建库失败）。
+_TMP_BASE = Path(os.environ.get("SQLPA_TEST_TMP") or (ROOT / "._test_tmp"))
 
 
 @pytest.fixture(scope="session")

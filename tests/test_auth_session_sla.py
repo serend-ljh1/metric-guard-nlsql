@@ -87,6 +87,14 @@ def test_static_token_still_works_and_is_named_by_fingerprint(admin_client):
     assert admin_client.get("/api/auth/me").status_code == 401
 
 
+def test_metadata_endpoints_require_token_when_configured(admin_client):
+    """配置了静态 token 后，指标/冲突/图表模板元数据端点不能匿名访问。"""
+    for path in ("/api/metrics", "/api/governance/conflicts",
+                 "/api/analyze/chart-template"):
+        assert admin_client.get(path).status_code == 401, path
+        assert admin_client.get(path, headers=_ANALYST).status_code == 200, path
+
+
 def test_audit_receives_logged_in_actor_and_role_is_not_from_body(monkeypatch, tmpdir_clean):
     """审计要能回答"这是谁问的"：登录用户发起取数 → 取数层收到真实 username。
 

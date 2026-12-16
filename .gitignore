@@ -12,6 +12,7 @@ __pycache__/
 # ---- 前端（web/ 源码要进仓库，依赖与构建产物不进）----
 node_modules/
 web/dist/
+web/dist-preview/
 .vite/
 
 # ---- 密钥（绝不提交）----
@@ -76,3 +77,6 @@ data/subscriptions.json
 # ---- IDE ----
 .idea/
 .vscode/
+
+# ---- 本地 Agent 工作记忆（过程记录，不入库）----
+.workbuddy/

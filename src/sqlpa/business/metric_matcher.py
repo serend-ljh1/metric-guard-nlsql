@@ -34,60 +34,23 @@ class MatchResult:
     raw: Dict = field(default_factory=dict)
     time_grain: Optional[str] = None  # day/week/month/quarter（仅当 dims 含 dt）
     comparison: Optional[str] = None  # "yoy" 同比 / None 环比（默认）
+    # 多指标并列（题面顺序；编译器按配置登记顺序输出列）。单指标时为空。
+    metrics: List[str] = field(default_factory=list)
+    # 跨指标 HAVING：组内筛选作用在另一个已登记指标上（只能填 cfg.metrics 的 key）。
+    having_metric: Optional[str] = None
 
 
-_METRIC_KW = [
-    # 规模类
-    ("gmv", ["gmv", "成交", "销售额", "总额", "交易额"]),
-    ("gross_revenue", ["总营收", "含运费", "营收"]),
-    ("item_sales", ["商品销售额", "商品金额"]),
-    ("avg_freight", ["平均运费", "单均运费", "运费均值"]),   # 需早于/长于 freight_cost
-    ("freight_cost", ["运费总额", "运费合计", "物流总额", "运费", "物流费", "物流成本"]),
-    ("aov", ["客单价", "单均", "平均每单", "aov"]),
-    # 订单类
-    ("order_count", ["订单数", "订单量", "多少单", "订单数量"]),
-    ("paid_order_count", ["已支付订单", "支付订单"]),
-    ("canceled_order_count", ["取消订单数", "取消的单"]),
-    ("item_count", ["商品件数", "件数", "销量"]),
-    # 客户类
-    ("customer_count", ["下单客户", "客户数", "买家数"]),
-    ("unique_customer_count", ["独立买家", "去重买家", "购买用户数"]),
-    ("items_per_order", ["每单件数", "客单结构"]),
-    # 商品 / 卖家类
-    ("product_count", ["商品数", "在售商品", "sku"]),
-    ("seller_count", ["卖家", "商家数", "供应商数"]),
-    # 风险类
-    ("cancellation_rate", ["取消率", "退货", "退款"]),
-    ("late_delivery_rate", ["超时送达", "延迟送达", "晚到", "配送超时"]),
-    ("on_time_delivery_rate", ["准时", "按时送达"]),
-    ("avg_delivery_days", ["履约天数", "平均送达", "配送时长", "交付周期"]),
-    # 满意度类
-    ("avg_review", ["评分", "星级", "满意度"]),
-    ("positive_review_rate", ["好评率", "好评"]),
-    ("negative_review_rate", ["差评率", "差评"]),
-    ("review_count", ["评价数", "评价条数"]),
-]
-_DIM_KW = [
-    ("category", ["品类", "类别", "类目", "分类"]),
-    ("state", ["州", "省", "省份"]),
-    ("status", ["订单状态", "状态"]),
-    ("dt", ["按天", "每日", "每天", "按月", "每月", "按周", "每周", "趋势"]),
-]
+# 关键词词表已迁移到业务域配置的 `matcher_keywords` 段（business_config.yaml /
+# semantic_world.yaml），代码里不再硬编码 Olist 的中文词表。
+# 这里保留空表作为兜底：未声明该段的程序化配置不会静默命中别的域的词。
+_METRIC_KW: List[Tuple[str, List[str]]] = []
+_DIM_KW: List[Tuple[str, List[str]]] = []
 
 # 时间粒度关键词 -> compiler.TIME_GRAINS 的键
-_GRAIN_KW = [
-    ("month", ["按月", "每月", "月度"]),
-    ("week", ["按周", "每周", "周度"]),
-    ("quarter", ["按季", "每季", "季度"]),
-    ("day", ["按天", "每日", "每天", "日度"]),
-]
+_GRAIN_KW: List[Tuple[str, List[str]]] = []
 
 # 派生指标关键词（必须**先于**基础指标匹配，否则"运费占比"会被当成"运费"）
-_DERIVED_KW = [
-    ("ratio@freight_cost/gmv", ["运费占比", "运费率", "物流成本占比"]),
-    ("ratio@gmv/item_count", ["件单价", "平均件价"]),
-    ("share@canceled_order_count", ["取消占比", "取消订单占比"]),
-]
+_DERIVED_KW: List[Tuple[str, List[str]]] = []
 
 
 def _extract_grain(text: str, table=None) -> Optional[str]:
@@ -369,6 +332,7 @@ def _keyword_match(question: str, cfg: BusinessConfig | None = None) -> KeywordM
     metric_t = _cfg_table(cfg, "metrics", _METRIC_KW)
     dim_t = _cfg_table(cfg, "dimensions", _DIM_KW)
     res = KeywordMatch()
+    cross = _cross_having_rule(question, cfg) if cfg is not None else None
     for dk, kws in dim_t:
         if any(k.lower() in question.lower() for k in kws):
             res.dims.append(dk)
@@ -416,13 +380,26 @@ def _keyword_match(question: str, cfg: BusinessConfig | None = None) -> KeywordM
         # 聚合后筛选若无分组维度，会退化成"整表一行"，与"每组一行"的语义不符。
         # 组内筛选的分组实体由配置声明（entity_dim），显式且可审。
         if res.having:
-            ed = ((mk.get("having_filters") or {}).get("metric") or {}).get("entity_dim")
+            ed = ((cross or {}).get("entity_dim")
+                  or ((mk.get("having_filters") or {}).get("metric") or {}).get("entity_dim"))
             if ed and ed in cfg.dimensions and ed not in res.dims:
                 res.dims.append(ed)
+            # 规则显式登记了分组实体 → 以它为准，去掉词表误命中的其它维度
+            # （否则 SQL 会多出一列分组列，结果行集与问题不符）。
+            if cross and cross.get("entity_dim") in cfg.dimensions:
+                res.dims = [cross["entity_dim"]]
 
     res.metric = (_first_hit(question, derived_t) or "") or (
         _resolve_metric_by_support(cfg, question, res.dims, [f[0] for f in res.filters])
         if cfg is not None else _first_hit(question, metric_t) or "")
+    # 跨指标 HAVING 规则命中：返回指标由配置声明，覆盖最长关键词匹配
+    # （实测「average life expectancy in the countries where」比「total population」长，
+    #   会被 _first_hit 抢走 → 必须显式指定，否则返回的列不是问题要的那个）。
+    if cross and res.having:
+        rms = [str(x) for x in (cross.get("return_metrics")
+                                or [cross.get("return_metric")]) if x]
+        if rms and all(k in cfg.metrics for k in rms):
+            res.metric = rms[0]
     return res
 
 
@@ -438,7 +415,10 @@ def _keyword_match(question: str, cfg: BusinessConfig | None = None) -> KeywordM
 _UNSUPPORTED_CORE = [
     (r"\b(?:not|no|never|without|except|excluding|other\s+than|besides)\b|n't\b",
      "否定/排除语义（如 not / except）"),
-    (r"不含|除了|排除|以外|不是|没有",
+    # `(?<!是)不是` / `(?<!有)没有`：排除正反问（A-not-A）"是不是…" / "有没有…" ——
+    # 它们是疑问句式而不是否定语义，否则 "客单价最近7天有没有下降" 会被整句误拒。
+    # 真正的否定（"不是官方语言"/"没有订单的州"）前面没有 是/有，仍会被拦下。
+    (r"不含|除了|排除|以外|(?<!是)不是|(?<!有)没有",
      "否定/排除语义"),
     (r"[<>]=?|!=|\bbetween\b.{0,40}\band\b|\b(?:above|below)\b|"
      r"\b(?:longer|shorter|greater|less|fewer|higher|lower|bigger|smaller|more|earlier|later)\s+than\b",
@@ -513,6 +493,13 @@ def _unknown_entity(question: str, cfg: BusinessConfig) -> str:
             known.add(str(a).strip().lower())
     if not known:
         return ""
+    # 指标/维度关键词里的词（含 GNP 这类缩写）属于**已登记口径**，不是未解析的取值。
+    # 实测「maximum GNP」曾被本守卫当成未知实体，把一个结构完整的多指标问题误杀；
+    # 只在已启用取值词表检查的域补入，不扩大守卫的适用范围（不新增拒答）。
+    for _kws in ((cfg.matcher_keywords or {}).get("metrics") or {}).values():
+        for _kw in _kws or []:
+            for _t in re.findall(r"[\w'\-]+", str(_kw).lower()):
+                known.add(_t)
     # 首字母大写的词组（含 "of/the" 之类的连接词，避免把 "Central Africa" 切碎）
     for m in re.finditer(r"[A-Z][\w'\-]*(?:\s+(?:of\s+|the\s+|and\s+)?[A-Z][\w'\-]*)*", question or ""):
         span = m.group(0)
@@ -561,6 +548,51 @@ def multi_metric_keys(question: str, cfg: BusinessConfig) -> List[str]:
         if best not in picked:
             picked.append(best)
     return picked if len(picked) > 1 else []
+
+
+# ---------------------------------------------------------------- 多指标 / 跨指标 HAVING 的域开关
+
+_MULTI_METRIC_DEFAULT_REFUSAL = (
+    "：语义层一次只编译一个度量口径，以避免返回「只答一半」的结果。请拆成单指标问题分别提问。")
+
+
+def _multi_metric_decision(cfg: BusinessConfig, multi: Sequence[str]) -> Tuple[bool, str]:
+    """多指标并列是否放行。返回 (allow, 拒绝理由)；默认**关闭**（fail-closed）。
+
+    放行必须同时满足三条：
+      1) 域配置显式声明 `matcher_keywords.multi_metric.enabled`（未声明的域行为不变）；
+      2) 每个并列 key 都是已登记指标（不给半个答案）；
+      3) 题面并列顺序 == 指标在 `cfg.metrics` 中的登记顺序。
+
+    第 3 条是**结果列顺序契约**：多指标结果列的顺序用户可见，编译器按登记顺序
+    确定性输出。当题面并列顺序与它冲突时，系统无法确定用户期望的顺序，
+    与其猜一个（可能返回列序存疑的结果），不如明确拒答并提示拆分。
+    """
+    mm_cfg = (cfg.matcher_keywords or {}).get("multi_metric") or {}
+    if not mm_cfg.get("enabled"):
+        return False, ""
+    if any(k not in cfg.metrics for k in multi):
+        return False, ""
+    registered = [k for k in cfg.metrics if k in multi]
+    if list(multi) != registered:
+        return False, ("多指标结果列按已登记口径顺序输出；本题的并列顺序与该顺序不一致，"
+                       "为避免返回列顺序与预期不符的结果，请拆成单指标问题分别提问。")
+    return True, ""
+
+
+def _cross_having_rule(question: str, cfg: BusinessConfig) -> Optional[Dict]:
+    """查域配置登记的跨指标 HAVING 映射（**声明式，不猜**）。
+
+    规则形如 `{when: [线索...], return_metrics: [...], having_metric: ..., entity_dim: ...}`。
+    句中命中全部线索才生效；未登记任何规则 → 返回 None，走原有「跨指标 HAVING 拒答」。
+    """
+    rules = (((cfg.matcher_keywords or {}).get("cross_metric_having") or {}).get("rules") or [])
+    ql = (question or "").lower()
+    for r in rules:
+        when = [str(w).lower() for w in (r.get("when") or [])]
+        if when and all(w in ql for w in when):
+            return r
+    return None
 
 
 def _cfg_table(cfg: Optional[BusinessConfig], section: str, builtin):
@@ -623,18 +655,24 @@ def _match_impl(question: str, cfg: BusinessConfig | None = None, llm=None) -> M
     consumed: List[Tuple[int, int]] = []
     metric_key = ""
     method = ""
+    multi_metrics: List[str] = []      # 放行的多指标（题面顺序 == 登记顺序）
+    having_metric: Optional[str] = None
+    cross = _cross_having_rule(question, cfg)
 
-    # ---- 多指标并列问题：确定性拒绝，绝不"只答一半" ----
-    # 放在 LLM 之前：并列多指标是**问题结构**层面的歧义，任何意图识别都消不掉；
-    # 先拦下来，既省一次 LLM 调用，也避免 LLM 任选其一后又被确认门放行。
+    # ---- 多指标并列：默认确定性拒绝，绝不"只答一半" ----
+    # 放在 LLM 之前：并列多指标是**问题结构**层面的歧义，任何意图识别都消不掉。
+    # 域配置显式声明支持（`multi_metric.enabled`）且题面顺序与登记顺序一致时才放行；
+    # 跨指标 HAVING 规则已登记时不走这里（返回指标由规则声明，避免词表误判）。
     multi = multi_metric_keys(question, cfg)
-    if len(multi) > 1:
-        return MatchResult(matched=False, method="multi_metric",
-                           reject_reasons=[
-                               "本次问题并列了多个指标（" + "、".join(multi) +
-                               "）：语义层一次只编译一个度量口径，"
-                               "以避免返回「只答一半」的结果。请拆成单指标问题分别提问。"],
-                           raw={"metrics": multi})
+    if len(multi) > 1 and not cross:
+        allow, why = _multi_metric_decision(cfg, multi)
+        if not allow:
+            return MatchResult(matched=False, method="multi_metric",
+                               reject_reasons=[
+                                   "本次问题并列了多个指标（" + "、".join(multi) + "）" +
+                                   (why or _MULTI_METRIC_DEFAULT_REFUSAL)],
+                               raw={"metrics": multi})
+        multi_metrics = list(multi)
 
     # ---- 域配置声明的超纲句式（如取最大/最小者）→ 明确拒答 ----
     unsupported = _config_unsupported(question, cfg)
@@ -693,6 +731,9 @@ def _match_impl(question: str, cfg: BusinessConfig | None = None, llm=None) -> M
         having = km.having or having
         consumed = km.consumed
         method = "keyword"
+        if multi_metrics:
+            # 多指标并列已放行：主指标取登记顺序第一个（dims/filters 仍由关键词解析）
+            metric_key = multi_metrics[0]
         if km.conflicts:
             detail = "；".join(f"{ft}={'/'.join(vs)}" for ft, vs in km.conflicts.items())
             return MatchResult(matched=False, metric_key=metric_key, method=method,
@@ -731,13 +772,30 @@ def _match_impl(question: str, cfg: BusinessConfig | None = None, llm=None) -> M
     if having and method == "keyword":
         tables = _cfg_table(cfg, "derived", _DERIVED_KW) + _cfg_table(cfg, "metrics", _METRIC_KW)
         present = _metric_keys_in(question, tables)
-        if len(present) > 1:
-            return MatchResult(matched=False, metric_key=metric_key, method="unsupported",
-                               reject_reasons=[
-                                   "本次问题的「组内筛选条件」与「要返回的指标」不是同一个"
-                                   f"（句中同时提到 {'、'.join(present)}）：单指标规格无法表达"
-                                   "跨指标的聚合后筛选。为避免筛选错位，本次拒绝回答。"],
-                               raw={"having_metrics": present})
+        if cross or len(present) > 1:
+            # 域配置已登记该句式的跨指标映射 → 按声明解析（返回指标 / HAVING 指标 /
+            # 分组实体都由配置给出，不靠最长关键词猜）。未登记 → 维持原拒答。
+            # 条件含 `cross`：题面可能把某个指标词拼错（实测 `popuation`），
+            # 使关键词只剩 1 个；规则已显式声明返回指标，不该因词表漏命中而退化成
+            #「对本指标做 HAVING」的错答。
+            rule_ok = False
+            if cross:
+                rms = [str(x) for x in (cross.get("return_metrics")
+                                        or [cross.get("return_metric")]) if x]
+                hm = str(cross.get("having_metric") or "")
+                if (rms and hm and all(k in cfg.metrics for k in rms)
+                        and hm in cfg.metrics):
+                    metric_key = rms[0]
+                    multi_metrics = rms if len(rms) > 1 else []
+                    having_metric = hm
+                    rule_ok = True
+            if not rule_ok:
+                return MatchResult(matched=False, metric_key=metric_key, method="unsupported",
+                                   reject_reasons=[
+                                       "本次问题的「组内筛选条件」与「要返回的指标」不是同一个"
+                                       f"（句中同时提到 {'、'.join(present)}）：单指标规格无法表达"
+                                       "跨指标的聚合后筛选。为避免筛选错位，本次拒绝回答。"],
+                                   raw={"having_metrics": present})
 
     grain = _extract_grain(question, grain_table)
 
@@ -755,7 +813,8 @@ def _match_impl(question: str, cfg: BusinessConfig | None = None, llm=None) -> M
                                time_grain=grain)
         return MatchResult(matched=True, metric_key=metric_key,
                            metric_name=_derived_name(cfg, metric_key), dims=dims,
-                           filters=filters, having=having, method=method, time_grain=grain)
+                           filters=filters, having=having, method=method, time_grain=grain,
+                           metrics=multi_metrics, having_metric=having_metric)
 
     # ---- 支持度校验（关键：不支持直接拦截，不进下游）----
     bad = validate_support(cfg, metric_key, dims, [f[0] for f in filters])
@@ -772,7 +831,8 @@ def _match_impl(question: str, cfg: BusinessConfig | None = None, llm=None) -> M
                            time_grain=grain)
     return MatchResult(matched=True, metric_key=metric_key, metric_name=m.name,
                        dims=dims, filters=filters, having=having, method=method,
-                       time_grain=grain)
+                       time_grain=grain, metrics=multi_metrics,
+                       having_metric=having_metric)
 
 
 def _derived_name(cfg: BusinessConfig, metric_key: str) -> str:

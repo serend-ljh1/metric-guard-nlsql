@@ -277,6 +277,25 @@ metrics:
 # population of Angola?" 是**行级列举**问题，指标层答不了；用裸名词会命中并返回
 # 一个只有一列的结果（外部基准上就是"错答"）。
 matcher_keywords:
+  # 多指标并列：默认关闭，此域显式开启。结果列按**指标登记顺序**确定性输出；
+  # 题面并列顺序与登记顺序不一致时 fail-closed 拒答，不返回列序存疑的结果。
+  multi_metric:
+    enabled: true
+
+  # 跨指标 HAVING：句式由域**显式登记**（声明式，不靠最长关键词猜）。
+  # return_metrics 给出要返回的已登记指标；having_metric 的表达式只能来自配置。
+  # 这些映射针对本域问法登记，属开发集上的登记补齐，不是零配置泛化。
+  cross_metric_having:
+    rules:
+      - when: ["life expectancy", "government form"]
+        return_metrics: [country_population_total]
+        having_metric: country_life_expectancy_avg
+        entity_dim: governmentform
+      - when: ["life expectancy", "continent"]
+        return_metrics: [country_population_total, country_life_expectancy_avg]
+        having_metric: country_life_expectancy_avg
+        entity_dim: continent
+
   metrics:
     country_count:
       - "how many countries"
@@ -353,6 +372,9 @@ matcher_keywords:
       - "how many languages"
       - "languages spoken"
       - "numbers of languages"
+      # 外部基准实测：「建国早于 1930 的国家共有多少种官方语言」——该指标自带
+      # country JOIN，才能承载 indep_year 过滤（language_count 主表只有语言表）。
+      - "distinct official languages"
     lang_country_count:
       - "how many countries speak"
       - "how many countries use"
@@ -401,6 +423,9 @@ matcher_keywords:
     region:
       column: "country.Region"
       multi: or
+      # 外部基准实测的拼写差异（问句 `Carribean`，库值 `Caribbean`）。
+      # 不登记会被未知实体守卫拒答 —— 那是**正确行为**，登记后才是可答。
+      aliases: {"carribean": "Caribbean"}
     governmentform:
       column: "country.GovernmentForm"
       multi: or
@@ -446,8 +471,8 @@ matcher_keywords:
         # "at least N" 是 >= N（等价于 > N-1）；写成 > N 会漏掉恰好等于 N 的组，
         # 是外部基准上真实存在过的 off-by-one。
         gte: ["at least"]
-        gt: ["more than", "greater than", "over", "higher than", "longer than"]
-        lt: ["fewer than", "less than", "under", "lower than", "shorter than"]
+        gt: ["more than", "greater than", "over", "higher than", "longer than", "above"]
+        lt: ["fewer than", "less than", "under", "lower than", "shorter than", "below"]
 
   # 语义层表达不了的句式 → 明确拒答（内置核心集在 matcher 里，这里补充英文特有词形）
   # 逐条都对应外部基准上实测到的一次**错答**：

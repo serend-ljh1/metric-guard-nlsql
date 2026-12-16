@@ -8,7 +8,7 @@ sqlpa.llm.openai_compat
 配置（.env / 环境变量）：
   LLM_API_BASE  默认 https://api.deepseek.com/v1
   LLM_API_KEY   必填（DEEPSEEK_API_KEY 或 OPENAI_API_KEY 兜底）
-  LLM_MODEL     默认 deepseek-chat
+  LLM_MODEL     默认 deepseek-v4.1-flash-1017
   LLM_TEMPERATURE 默认 0.0（判断/表述类调用需要稳定输出）
 """
 from __future__ import annotations
@@ -27,7 +27,7 @@ except Exception:  # noqa: BLE001  未装 python-dotenv 时依赖环境变量
     pass
 
 DEFAULT_BASE = os.environ.get("LLM_API_BASE", "https://api.deepseek.com/v1")
-DEFAULT_MODEL = os.environ.get("LLM_MODEL", "deepseek-chat")
+DEFAULT_MODEL = os.environ.get("LLM_MODEL", "deepseek-v4.1-flash-1017")
 DEFAULT_TEMP = float(os.environ.get("LLM_TEMPERATURE", "0.0"))
 # 单次 HTTP 调用的超时（秒）与**整次 complete() 的总预算**（秒）。
 # 此前只有单次 urlopen 超时，而模型池最多 8 个模型 × (max_retries+1) 次尝试，
@@ -37,20 +37,23 @@ DEFAULT_TIMEOUT = float(os.environ.get("LLM_TIMEOUT", "30"))
 DEFAULT_TOTAL_TIMEOUT = float(os.environ.get("LLM_TOTAL_TIMEOUT", "90"))
 
 # 模型池：逗号分隔的模型名列表，按顺序尝试，前一个失败/空内容自动切换。
-# 未设置 MODEL_POOL 环境变量时使用以下默认池（qwen3.8-27b 优先，其次 qwen3.8-max）。
+# 未设置 MODEL_POOL 环境变量时使用以下默认池：
+# 顺序按模型额度**最早到期优先**（先用快过期的，避免浪费）：
+#   2027-01-17 deepseek-v4.1-flash-1017 → 2027-02-02 kimi-k3.1-pro
+#   → 2027-02-14 qwen4-max → 2027-02-24 decision-model
+#   → 2027-03-05 glm-5.4 → 2027-03-05 qwen4-35b-a3b → 2027-03-16 deepseek-v4.1-flash-1214
 _pool_env = os.environ.get("MODEL_POOL", "").strip()
 DEFAULT_MODEL_POOL = (
     [m.strip() for m in _pool_env.split(",") if m.strip()]
     if _pool_env
     else [
-        "qwen3.8-27b",
-        "qwen3.8-max",
-        "qwen3.8-flash",
-        "deepseek-v4.1-flash",
-        "qwen3.7-flash-2026-07-15",
-        "qwen3.8-max-0902",
-        "qwen3.8-2.4t-a95b",
-        "glm-5.3",
+        "deepseek-v4.1-flash-1017",
+        "kimi-k3.1-pro",
+        "qwen4-max",
+        "decision-model",
+        "glm-5.4",
+        "qwen4-35b-a3b",
+        "deepseek-v4.1-flash-1214",
     ]
 )
 

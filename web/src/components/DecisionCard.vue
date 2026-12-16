@@ -66,16 +66,17 @@ const badgeClass = computed(() => {
 </script>
 
 <style scoped>
-.decision { border-left: 4px solid var(--ok); }
+.decision { border-left: 3px solid var(--ok); box-shadow: var(--shadow); }
 .decision.alert { border-left-color: var(--danger); }
 .head { display: flex; align-items: center; gap: 12px; }
-.head h2 { margin: 0; font-size: 18px; color: var(--brand-2); }
-.badge { font-size: 13px; padding: 5px 12px; border-radius: 999px; font-weight: 600; }
-.badge.on { background: #f8717122; color: var(--danger); }
-.badge.ok { background: #34d39922; color: var(--ok); }
-.badge.query { background: #60a5fa22; color: var(--accent); }
-.badge.watch { background: #fbbf2422; color: #fbbf24; }
-.badge.na { background: #94a3b822; color: var(--text-muted); }
+.head h2 { margin: 0; font-size: 16px; font-weight: 650; color: var(--text); }
+.badge { font-size: 11.5px; padding: 4px 11px; border-radius: 999px; font-weight: 600;
+         border: 1px solid transparent; }
+.badge.on { background: var(--danger-soft); color: var(--danger); }
+.badge.ok { background: var(--ok-soft); color: var(--ok); }
+.badge.query { background: var(--accent-soft); color: var(--accent); }
+.badge.watch { background: var(--warn-soft); color: var(--warn); }
+.badge.na { background: var(--surface-muted); color: var(--text-muted); }
 .reason { margin: 14px 0 0; color: var(--text-muted); font-size: 14px; line-height: 1.6; }
 
 .sig { margin-top: 14px; padding: 12px 14px; border-radius: 10px;
@@ -83,8 +84,8 @@ const badgeClass = computed(() => {
 .sig-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .sig-head b { font-size: 13px; color: var(--text); }
 .verdict { font-size: 12.5px; padding: 3px 10px; border-radius: 999px;
-           background: #fbbf2422; color: #fbbf24; }
-.verdict.pass { background: #34d39922; color: var(--ok); }
+           background: var(--warn-soft); color: var(--warn); }
+.verdict.pass { background: var(--ok-soft); color: var(--ok); }
 .sig-metrics { margin-top: 10px; display: grid;
                grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; }
 .sig-metrics div { display: flex; flex-direction: column; gap: 3px; }

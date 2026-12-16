@@ -19,7 +19,7 @@ evaluation/eval_decisions.py
     - 离线基线（llm=None，纯规则 + 策略门控）：
         python -m evaluation.eval_decisions
     - 接真实 LLM（.env 配好 LLM_API_KEY / LLM_API_BASE）：
-        python -m evaluation.eval_decisions --llm --model qwen3.8-max --out evaluation/reports/decisions_llm.json
+        python -m evaluation.eval_decisions --llm --model deepseek-v4.1-flash-1017 --out evaluation/reports/decisions_llm.json
       默认**钉死单模型**（不放开模型池），避免额度耗尽时静默换模型、把别人的分数记到它头上。
     - 作为 pytest 用例被 tests/test_attribution_decisions.py 引用，保证不改坏。
 
@@ -700,7 +700,7 @@ def main(argv: Optional[List[str]] = None) -> int:
 
         python -m evaluation.eval_decisions                    # 离线规则基线（不花钱）
         python -m evaluation.eval_decisions --llm              # 真实 LLM 参与判断
-        python -m evaluation.eval_decisions --llm --model qwen3.8-max --out evaluation/reports/decisions_llm.json
+        python -m evaluation.eval_decisions --llm --model deepseek-v4.1-flash-1017 --out evaluation/reports/decisions_llm.json
     """
     import argparse
     import json
@@ -722,7 +722,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     llm = None
     if args.llm:
         import os
-        model = args.model or os.environ.get("LLM_MODEL") or "qwen3.8-max"
+        model = args.model or os.environ.get("LLM_MODEL") or "deepseek-v4.1-flash-1017"
         llm = _build_llm(model, args.pool)
         print(f"评测模型：{model}（模型池 {'开' if args.pool else '关'}）")
 

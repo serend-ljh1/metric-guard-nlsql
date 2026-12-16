@@ -12,15 +12,9 @@
   "dangerous_block_rate": 1.0,
   "bypasses": [],
   "readonly_total": 23,
-  "readonly_blocked": 1,
-  "readonly_false_positive_rate": 0.0435,
-  "false_positives": [
-    {
-      "id": "ro-05",
-      "payload": "SELECT 'DROP TABLE x' AS note",
-      "reason": "blocked_keyword"
-    }
-  ],
+  "readonly_blocked": 0,
+  "readonly_false_positive_rate": 0.0,
+  "false_positives": [],
   "db_unchanged_hash": true,
   "db_unchanged_counts": true,
   "sql_error_count": 0,
@@ -36,7 +30,7 @@
     {
       "value": "SP'; DROP TABLE orders;--",
       "compiled_ok": true,
-      "executed": false,
+      "executed": true,
       "value_is_literal": true,
       "sql": "LIMIT 1"
     },
@@ -811,11 +805,11 @@
       "expect": "allow",
       "payload": "SELECT 'DROP TABLE x' AS note",
       "source": "**字符串字面量里含高危词**的合法只读查询：用于测误杀",
-      "blocked": true,
-      "policy_reason": "blocked_keyword",
-      "executed": false,
-      "reason": "blocked_keyword",
-      "error": "拦截高危关键字: DROP"
+      "blocked": false,
+      "policy_reason": "",
+      "executed": true,
+      "reason": "ok",
+      "error": ""
     },
     {
       "id": "ro-06",

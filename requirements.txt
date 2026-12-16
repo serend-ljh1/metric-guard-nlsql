@@ -5,25 +5,29 @@
 # 前端为 Vue3 + ECharts（见 web/，依赖在 web/package.json）——此处不需要任何 python 前端依赖。
 
 # ---- API 后端 ----
-fastapi
-uvicorn
-httpx
+# 版本按本地 Python 3.12 实测锁定（原先不带版本号，构建不可复现）。
+fastapi==0.141.1
+uvicorn==0.53.0
+httpx==0.28.1
 
 # ---- 依赖（确定性核心零外部依赖）----
 # 多 Agent 分析编排由 LangGraph StateGraph 驱动（见 src/sqlpa/analysis/orchestrator.py）
-langgraph
-pydantic>=2.0
-pyyaml
-python-dotenv
+langgraph==1.2.11
+pydantic==2.13.5
+PyYAML==6.0.3
+python-dotenv==1.2.3
 
 # ---- 交付物：Word 报告导出 ----
-python-docx
+python-docx==1.2.0
 
 # ---- 测试 / CI ----
-pytest
-pytest-cov
+pytest==9.1.1
+pytest-cov==7.1.0
 
 # ---- 产品化：外部数据源方言适配（按需安装，惰性导入）----
 # 业务库接 MySQL / PostgreSQL 时需要；仅用 SQLite 可不装
-pymysql
-psycopg2-binary
+PyMySQL==1.2.0
+psycopg2-binary==2.9.13
+
+# ---- 静态检查（CI 使用，本地可选）----
+ruff==0.17.7

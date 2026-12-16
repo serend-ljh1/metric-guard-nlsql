@@ -430,6 +430,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--topk-table", type=int, default=0,
                     help="[仅 table 模式] 喂给 LLM 的分段表行数；0=全量段")
     ap.add_argument("--model", default=None)
+    ap.add_argument("--workers", type=int, default=1,
+                    help="并发线程数（默认 1=顺序；>1 时每线程独立客户端，结果仍按抽样顺序汇总）")
     ap.add_argument("--debug", action="store_true", help="打印每条 LLM 原始输出")
     ap.add_argument("--out", default=None)
     args = ap.parse_args(argv)
@@ -443,7 +445,7 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     real = args.db or (resolve_db_path()[0] if isinstance(resolve_db_path(), tuple)
                        else resolve_db_path())
-    model = args.model or os.environ.get("LLM_MODEL") or "qwen3.8-max"
+    model = args.model or os.environ.get("LLM_MODEL") or "deepseek-v4.1-flash-1017"
     llm = OpenAICompatLLM(model=model, temperature=0.0,
                           model_pool=[model], max_retries=2, timeout=180,
                           total_timeout=300)
@@ -469,13 +471,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     print(f"可用有效判题 {len(valid)} 条；分层 {len(strata)} 层，种子 {args.seed}，"
           f"跑 {len(picked)} 条（每层至少 1 条，其余随机补足）")
 
-    results: List[Dict] = []
-    for case in picked:
-        if args.mode == "table":
-            r = run_case_table(llm, real, case, args.topk_table)
-        else:
-            r = run_case_e2e(llm, real, case)
-        results.append(r)
+    def _emit(r: Dict) -> None:
         if args.mode == "e2e":
             mark = "H   " if r["llm_hit"] else ("SQLX" if not r["sql_ok"] else
                                                ("CAL " if not r["caliber_ok"] else "MISS"))
@@ -483,13 +479,45 @@ def main(argv: Optional[List[str]] = None) -> int:
                   f"(注入{r['inject_pct']:.0%}) engine_top={r['engine_top']} "
                   f"llm_top={r['llm_top']} rank={r['llm_rank']} "
                   f"caliber={'ok' if r['caliber_ok'] else 'bad'}"
-                  + (f" err={r['sql_error']}" if r["sql_error"] else ""))
+                  + (f" err={r['sql_error']}" if r["sql_error"] else ""), flush=True)
         else:
             mark = "H   " if r["llm_hit"] else ("X   " if not r["parse_fail"] else "PARSE")
             print(f"  [{mark}] {r['dim']}='{r['value']}' @{r['period']}"
-                  f"(注入{r['inject_pct']:.0%}) engine_top={r['engine_top']} llm_top={r['llm_top']}")
+                  f"(注入{r['inject_pct']:.0%}) engine_top={r['engine_top']} llm_top={r['llm_top']}",
+                  flush=True)
         if args.debug:
-            print("       RAW:", str(r["raw"])[:240].replace(chr(10), " "))
+            print("       RAW:", str(r["raw"])[:240].replace(chr(10), " "), flush=True)
+
+    results: List[Dict] = []
+    if args.workers and args.workers > 1 and len(picked) > 1:
+        import threading
+        from concurrent.futures import ThreadPoolExecutor
+        _tl = threading.local()
+
+        def _thread_llm() -> OpenAICompatLLM:
+            if not hasattr(_tl, "llm"):
+                _tl.llm = OpenAICompatLLM(model=model, temperature=0.0,
+                                          model_pool=[model], max_retries=2, timeout=180,
+                                          total_timeout=300)
+            return _tl.llm
+
+        def _run(case: Dict) -> Dict:
+            if args.mode == "table":
+                return run_case_table(_thread_llm(), real, case, args.topk_table)
+            return run_case_e2e(_thread_llm(), real, case)
+
+        with ThreadPoolExecutor(max_workers=args.workers) as ex:
+            for r in ex.map(_run, picked):
+                results.append(r)
+                _emit(r)
+    else:
+        for case in picked:
+            if args.mode == "table":
+                r = run_case_table(llm, real, case, args.topk_table)
+            else:
+                r = run_case_e2e(llm, real, case)
+            results.append(r)
+            _emit(r)
 
     n = len(results) or 1
     stats = summarize_stats(results)
@@ -516,13 +544,14 @@ def main(argv: Optional[List[str]] = None) -> int:
                     else "table：喂评测侧预聚合表（旧口径，仅作历史基线，不宜作为主结论）。")),
         "mode": args.mode,
         "db": repo_relative(real), "model": model, "limit": args.limit, "seed": args.seed,
+        "workers": args.workers,
         "topk_table": args.topk_table if args.mode == "table" else None,
         "sampling": ("按 (维度×期×注入档) 分层，固定种子随机抽样；每层至少 1 条，"
                      "其余随机补足 —— 不是事后挑引擎表现好的时段"),
         "strata": len(strata), "valid_pool": len(valid),
         "command": ("python evaluation/eval_attribution_llm_baseline.py "
                     f"--mode {args.mode} --limit {args.limit} --seed {args.seed} "
-                    f"--model {model}"),
+                    f"--workers {args.workers} --model {model}"),
         "engine_basis": "replayed from attribution.json (its hits are truth-table based)",
         "stats": stats,
         # 顶层兼容字段：`run_all.py` 仍按旧键名读，保持一键汇总不因新结构而断

@@ -176,7 +176,9 @@ def answer(question: str, cfg, sb, db_path, llm, role: str = "analyst",
     spec = QuerySpec(metric=res.metric_key, dims=list(res.dims or []),
                      filters=list(res.filters or []),
                      having=list(getattr(res, "having", None) or []),
-                     time_grain=getattr(res, "time_grain", None))
+                     time_grain=getattr(res, "time_grain", None),
+                     metrics=list(getattr(res, "metrics", None) or []),
+                     having_metric=getattr(res, "having_metric", None))
     trace: List[Dict] = [{"agent": "MetricMatcher", "role": "意图识别",
                           "detail": f"指标={res.metric_key} 维度={res.dims} "
                                     f"过滤={res.filters} 方法={res.method}",
@@ -208,8 +210,16 @@ def answer(question: str, cfg, sb, db_path, llm, role: str = "analyst",
     agent_trace = trace
     compile_info = cq.to_dict()
 
-    # 护栏1: 公式校验（结构绑定：口径列必须就是配置表达式）
-    issues = verify_formula(final_sql, formula, getattr(cq, "metric_key", ""))
+    # 护栏1: 公式校验（结构绑定：口径列必须就是配置表达式）。
+    # 多指标时**逐列**校验：每列都必须能在 `AS <key>` 上找到自己的配置原式，
+    # 不能只验第一列就放行整条 SQL（否则第二列可能被换成未认证表达式）。
+    multi_exprs = getattr(cq, "metric_exprs", None) or {}
+    if multi_exprs:
+        issues: List[str] = []
+        for _k, _expr in multi_exprs.items():
+            issues += verify_formula(final_sql, _expr, _k)
+    else:
+        issues = verify_formula(final_sql, formula, getattr(cq, "metric_key", ""))
     if issues:
         reason = "; ".join(issues)
         append_audit(AuditRecord(query_id=query_id, username=username, user_role=role, user_input=question,

@@ -1,0 +1,10 @@
+# ruff：基础静态检查（语法错误 / 未定义名称 / 重复定义等"真问题"）。
+# 刻意只用最小规则集：本仓库历史代码带着不少 `except Exception` 等有意降级写法，
+# 开全量规则会产生大量噪声；先以"零误报、能卡住真 bug"为门槛，后续再按需收紧。
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+exclude = [".venv", "web/node_modules", "web/dist", "web/dist-preview", "data", "._test_tmp"]
+
+[tool.ruff.lint]
+select = ["E9", "F63", "F7", "F82"]

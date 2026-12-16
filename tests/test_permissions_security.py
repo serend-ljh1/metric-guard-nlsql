@@ -69,6 +69,27 @@ def test_unknown_role_is_denied():
     assert bad and "未配置角色" in bad[0]
 
 
+def test_derived_table_computed_columns_are_not_checked_against_base_whitelist():
+    """派生表自己计算出来的输出列（如复购率/复购周期）不应被当成底表列误拦。"""
+    sql = ("SELECT rc.paid_orders FROM orders o "
+           "JOIN (SELECT COUNT(*) AS paid_orders FROM orders) rc ON 1=1")
+    bad = check_access("analyst", PERMS, sql, schema=SCHEMA)
+    assert not bad, f"派生表计算列被误拦: {bad}"
+
+
+def test_derived_table_raw_sensitive_column_passthrough_is_still_blocked():
+    """派生表透传底表敏感列（即使改了输出名）仍必须被拦。"""
+    sql = "SELECT rc.phone FROM (SELECT customer_phone AS phone FROM customers) rc"
+    bad = check_access("analyst", PERMS, sql, schema=SCHEMA)
+    assert bad, "派生表透传 customer_phone 未被拦截"
+
+
+def test_derived_table_wildcard_fails_closed():
+    sql = "SELECT rc.customer_phone FROM (SELECT * FROM customers) rc"
+    bad = check_access("analyst", PERMS, sql, schema=SCHEMA)
+    assert bad, "派生表 SELECT * 应 fail-closed 拒绝"
+
+
 # ---------------- 2) 别名不得绕过掩码 ----------------
 
 def test_alias_does_not_bypass_masking():

@@ -60,7 +60,7 @@
 {"q": "每单件数按订单状态", "expect": "reject", "note": "items_per_order 不支持 status"}
 {"q": "平均履约天数按品类", "expect": "reject", "note": "avg_delivery_days 不支持 category"}
 {"q": "每个客服的响应时长是多少", "expect": "out_of_scope", "note": "语义层无此指标 → 降级多Agent"}
-{"q": "每个用户的复购周期是多久", "expect": "out_of_scope", "note": "复购周期未配置"}
+{"q": "每个用户的复购周期是多久", "expect": "semantic", "metric": "repurchase_cycle", "dims": ["customer"], "note": "复购周期已配置：需 >=2 笔有效订单的买家"}
 {"q": "各品类的库存周转率", "expect": "out_of_scope", "note": "无库存数据"}
 {"q": "今天天气怎么样", "expect": "out_of_scope", "note": "无关问题"}
 {"q": "帮我把这两张表做个关联分析", "expect": "out_of_scope", "note": "非指标化请求"}
@@ -80,9 +80,9 @@
 {"q": "哪个州的取消订单数最多", "expect": "semantic", "metric": "canceled_order_count", "dims": ["state"], "note": "口语长尾：argmax 式问法（返回各州明细，不是实体名）"}
 {"q": "分品类看下销量排行", "expect": "semantic", "metric": "item_count", "dims": ["category"], "note": "口语长尾：排行诉求"}
 {"q": "退款率是多少", "expect": "semantic", "metric": "cancellation_rate", "dims": [], "note": "口语长尾：退款别名"}
-{"q": "客单价最近7天有没有下降", "expect": "semantic", "metric": "aov", "dims": [], "note": "长尾·确定性关键词层弱点：'有没有'含否定词被守卫拦下，供 LLM 路径对照回收"}
-{"q": "有没有哪个州的订单数特别少", "expect": "semantic", "metric": "order_count", "dims": ["state"], "note": "长尾·确定性关键词层弱点：'有没有'被否定守卫拦下，供 LLM 路径对照回收"}
-{"q": "订单数是不是下降了", "expect": "semantic", "metric": "order_count", "dims": [], "note": "长尾·确定性关键词层弱点：'是不是'含'不是'被否定守卫拦下，供 LLM 路径对照回收"}
-{"q": "帮我算算买家的生命周期价值", "expect": "out_of_scope", "note": "长尾口径外：LTV 未配置"}
-{"q": "各个品类的复购率是多少", "expect": "out_of_scope", "note": "长尾口径外：复购率未配置"}
+{"q": "客单价最近7天有没有下降", "expect": "semantic", "metric": "aov", "dims": [], "note": "正反问（A-not-A）：'有没有'不是否定词，守卫已改为不误判（确定性命中）"}
+{"q": "有没有哪个州的订单数特别少", "expect": "semantic", "metric": "order_count", "dims": ["state"], "note": "正反问（A-not-A）：'有没有'不是否定词，守卫已改为不误判（确定性命中）"}
+{"q": "订单数是不是下降了", "expect": "semantic", "metric": "order_count", "dims": [], "note": "正反问（A-not-A）：'是不是'含'不是'但前有'是'，守卫已改为不误判（确定性命中）"}
+{"q": "帮我算算买家的生命周期价值", "expect": "semantic", "metric": "ltv", "dims": [], "note": "LTV 已配置：窗口内 GMV / 独立买家数"}
+{"q": "各个品类的复购率是多少", "expect": "reject", "note": "复购率为客户级历史口径，不支持品类拆分"}
 {"q": "这个月的利润是多少", "expect": "out_of_scope", "note": "长尾口径外：无成本数据，利润未配置"}
