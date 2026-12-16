@@ -165,3 +165,40 @@ def test_subscription_api_requires_admin(monkeypatch, subs_file):
                          headers={"X-API-Token": "tok-admin"}).status_code == 200
     assert client.delete("/api/subscriptions/nope",
                          headers={"X-API-Token": "tok-admin"}).status_code == 404
+
+
+def test_subscription_delete_requires_admin_and_check_endpoint(monkeypatch, subs_file):
+    """删除订阅仅 admin；/api/subscriptions/check 支持 dry 与真实投递分支。"""
+    import api
+    import apiroutes.subscriptions as sm
+    monkeypatch.setenv("SQLPA_API_TOKENS", "tok-admin:admin,tok-analyst:analyst")
+    monkeypatch.setattr(deliver, "_subs_path", lambda p=None: subs_file)
+    monkeypatch.setattr(sm, "_bind_asof", lambda: None)
+    monkeypatch.setattr(sm, "_db_path", lambda: ":memory:")
+    monkeypatch.setattr(sm, "_cfg", lambda: CFG)
+    client = TestClient(api.app)
+    admin = {"X-API-Token": "tok-admin"}
+    analyst = {"X-API-Token": "tok-analyst"}
+
+    assert client.delete("/api/subscriptions/x", headers=analyst).status_code == 403
+
+    alerts = [{"status": "alert", "metric": "gmv"}, {"status": "ok", "metric": "gmv"}]
+    monkeypatch.setattr(deliver, "check_subscriptions", lambda cfg, con: alerts)
+    calls = []
+    monkeypatch.setattr(deliver, "deliver_alerts",
+                        lambda need: calls.append(list(need)) or
+                        {"alerts": len(need), "sent": 0, "failed": 0, "results": []})
+
+    assert client.post("/api/subscriptions/check").status_code == 401
+    assert client.post("/api/subscriptions/check", headers=analyst).status_code == 403
+    dry = client.post("/api/subscriptions/check?dry=true", headers=admin)
+    assert dry.status_code == 200
+    body = dry.json()
+    assert body["need_push"] == 1 and body["dry"] is True
+    assert "delivery" not in body and calls == []
+
+    real = client.post("/api/subscriptions/check?dry=false", headers=admin)
+    assert real.status_code == 200
+    out = real.json()
+    assert out["need_push"] == 1 and out["dry"] is False
+    assert out["delivery"]["alerts"] == 1 and len(calls) == 1

@@ -169,6 +169,42 @@ def test_hitl_endpoints_require_auth_and_admin(client):
     assert client.get("/api/hitl/nope/history", headers=_ANALYST).status_code == 404
 
 
+def test_hitl_closed_status_filters_only_closed_tickets(client):
+    """status=closed 只返回 verified/dismissed，不混入 pending/fixed。"""
+    rid_v = hitl.enqueue("GMV 异常", "gmv", "", "波动", time_spec="2018-03")
+    rid_d = hitl.enqueue("GMV 异常", "gmv", "", "波动", time_spec="2018-04")
+    rid_p = hitl.enqueue("GMV 异常", "gmv", "", "波动", time_spec="2018-05")
+    assert hitl.resolve(rid_v, "verified", actor="alice")
+    assert hitl.resolve(rid_d, "dismissed", actor="alice")
+    closed = client.get("/api/hitl?status=closed", headers=_ANALYST).json()
+    ids = {r["record_id"] for r in closed}
+    assert rid_v in ids and rid_d in ids and rid_p not in ids
+    assert all(r["status"] in ("verified", "dismissed") for r in closed)
+
+
+def test_hitl_verify_endpoint_admin_only_and_error_detail(client, monkeypatch):
+    """POST /api/hitl/{id}/verify：仅 admin；失败时把原因回 400。"""
+    import apiroutes.hitl as hm
+    monkeypatch.setattr(hm, "_bind_asof", lambda: None)
+    monkeypatch.setattr(hm, "_db_path", lambda: ":memory:")
+    monkeypatch.setattr(hm, "_cfg", lambda: CFG)
+    seen = {}
+
+    def fake_verify(rid, cfg, con, db_path, actor="system"):
+        seen.update(record_id=rid, actor=actor)
+        return {"ok": True, "record_id": rid, "status": "verified", "note": "重跑已恢复"}
+
+    monkeypatch.setattr(hitl, "verify", fake_verify)
+    assert client.post("/api/hitl/r1/verify", headers=_ANALYST).status_code == 403
+    ok = client.post("/api/hitl/r1/verify", headers=_ADMIN)
+    assert ok.status_code == 200 and ok.json()["status"] == "verified"
+    assert seen["record_id"] == "r1" and seen["actor"].startswith("api:")
+
+    monkeypatch.setattr(hitl, "verify", lambda *a, **k: {"ok": False, "reason": "工单缺少时间窗"})
+    bad = client.post("/api/hitl/r2/verify", headers=_ADMIN)
+    assert bad.status_code == 400 and "工单缺少时间窗" in bad.json()["detail"]
+
+
 def test_confirmations_endpoints(client, monkeypatch):
     """待确认口径可查、可驳回、可改选（改选后旧记录作废）。"""
     from sqlpa.business import confirm as _confirm
@@ -198,3 +234,6 @@ def test_confirmations_endpoints(client, monkeypatch):
     assert client.post(f"/api/confirmations/{cid2}/dismiss",
                        headers=_ADMIN).status_code == 200
     assert storage.get_confirmation(cid2)["status"] == "dismissed"
+    # 不存在/已处理 → 404（不静默成功）
+    assert client.post("/api/confirmations/nope/dismiss",
+                       headers=_ADMIN).status_code == 404

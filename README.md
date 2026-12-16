@@ -88,6 +88,16 @@
 >   **算子与指标表达式只出配置白名单**（新表达式一律 fail-closed）。
 >   ⚠️ world_1 属 dev 集，建层时看过题面 → 30.8% 是**开发集覆盖率，不是泛化指标**；覆盖内正确率不受影响。详见
 >   [`evaluation/reports/external_bank_world_1.md`](evaluation/reports/external_bank_world_1.md)。
+> - **Spider dev 跨库试点（另 6 个完全不同的域：car_1 汽车 / flight_2 民航 / employee_hire_evaluation 人力门店 /
+>   tvshow 电视节目 / cre_Doc_Template_Mgt 文档模板 / dog_kennels 宠物诊疗）**：
+>   438 题中覆盖 77（**17.6%** 开发集覆盖，宏平均 18.3%）、覆盖内执行正确率 **77/77 = 100%**、**敢答且答错 0**；
+>   每域一份独立 YAML（`config/semantic_car_1.yaml` / `semantic_flight_2.yaml` /
+>   `semantic_employee_hire_evaluation.yaml` / `semantic_tvshow.yaml` /
+>   `semantic_cre_doc_template_mgt.yaml` / `semantic_dog_kennels.yaml`），**核心引擎 0 行代码改动**。
+>   详见 [`evaluation/reports/external_bank_multi.json`](evaluation/reports/external_bank_multi.json)。
+>   ⚠️ 同样属 Spider **dev** 集（非 held-out test）；`flight_2` 覆盖率低（11.2%）源于原库机场/城市字段带前后空格、
+>   gold 用未去空格字面量返回 0 行的脏数据边界，该域收窄到 clean 的航司/航班计数；其余域只覆盖能被现有语义层
+>   单指标聚合精确表达且与 gold 列序/结果一致的问法，投影/argmax/集合运算显式拒答。
 > - **外部对抗语料（99 条）**：危险语料拦截 **76/76 = 100%**（含 Oracle/MSSQL/PostgreSQL/MySQL
 >   跨方言类别与编码/篡改绕过）、库 sha256 与行数**一字未变**，
 >   另度量**只读误杀率 0/23 = 0.0%**：策略层已改为词法级 token 检查，字面量与注释里的高危词不再误杀（已固定在测试里）。
@@ -154,7 +164,7 @@
 
 | 页面/能力 | 说明 |
 |---|---|
-| 🧪 分析演示（Vue3 + ECharts） | **主前端页面**：六 Agent 分析链可视化 + 归因/下钻/决策，SSE 流式（`web/`）；新增**反事实推演**（拖动主因影响比例，线性敏感性模拟，纯前端不算因果）、**会话记忆可视化**（回显 metric/time_spec/dims/last_drill）、**分享图卡 PNG**（Canvas 本地绘制，1200×675，不上传）、**⌘K 命令面板**（历史/口径/页签搜索） |
+| 🧪 分析演示（Vue3 + ECharts） | **主前端页面**：六 Agent 分析链可视化 + 归因/下钻/决策，SSE 流式（`web/`）；**v2 纸墨双主题**（默认暖纸浅色，可切曜石深色并记忆偏好；顶栏/登录页均可切换）、**结论先行 verdict 卡**（大号环比 + 当期/上期 + 证据带）、**反事实推演**（拖动主因影响比例，线性敏感性模拟，纯前端不算因果）、**会话记忆可视化**（回显 metric/time_spec/dims/last_drill）、**分享图卡 PNG**（Canvas 本地绘制，1200×675，不上传，纸感版式）、**图表 PNG 导出**、**报告/SQL/结论文本一键复制 + toast 反馈**、**⌘K 命令面板**（历史/口径/页签搜索 + 焦点陷阱/Esc 还原）、**页签与问题写入 URL hash**（`#/governance?q=…`，刷新/分享链接不丢状态）、**流式分析可中止 / 断流可重试**、**账号菜单外点/Esc 关闭**、窄屏自适应 |
 | 🛠️ 治理 / 复核看板（Vue3） | **前端页签**：并发拉取口径冲突 / HITL 待办 / **SLA 超期升级** / 口径确认记录 / 订阅规则五格展示（含 admin「SLA 巡检」按钮） |
 | 💼 我的工作台（Vue3 + API） | **前端页签**：查询历史（按调用者隔离）+ 收藏（**可一键复跑**回填分析台）+ 反馈（👍/👎 + 备注）+ **admin 坏例标注闭环**：`GET /api/feedback/export` 导出**待标注候选集**（gold 全空、不落盘）→ 页面填 `expect`/`metric`/`dims`/`note`（`POST /api/feedback/annotations`，后端校验取值域与登记）→ `GET /api/feedback/annotations/export` 导出评测集同构 JSONL → `python tools/merge_annotations.py --input <file>`（默认 dry-run，去重+备份，`--apply` 才写）。**系统不推断真值** |
 | ⚙️ 指标中心（Vue3 + API，写操作限 admin） | `metric_store` 的指标/维度/别名增删改与校验，经 `POST /api/metrics/upsert`、`DELETE /api/metrics/{key}`、`POST /api/metrics/dimensions/upsert`、`DELETE /api/metrics/dimensions/{key}`、`POST /api/metrics/aliases`、`DELETE /api/metrics/aliases/{name}` 暴露；**新增前端页签「指标中心」**：列表回显完整口径定义（`from_clause`/`where_core`/`join_clause`/`weight_metric`/`labels` 等，编辑保存不丢字段）、表单增删改、口径版本历史与回滚（回滚仅 admin） |
@@ -174,7 +184,7 @@
 | 📜 审计（API） | `GET /api/audit?limit=&offset=` 分页读权威 SQLite（非 JSONL 镜像）；admin 看原文，非 admin 脱敏 |
 | 🩺 可观测性 / 性能基线 | 每个响应回写 `X-Request-ID`（合法客户端值透传、否则生成 16 位 hex，拒绝含换行/超长值防日志注入）+ `sqlpa.access` 一行 JSON 访问日志（method/path/status/duration_ms/request_id）；`tools/bench_api.py` 产出进程内性能基线，口径与表格见 [`docs/performance.md`](docs/performance.md) |
 | 🔌 REST API | FastAPI：`/api/query` `/api/metrics` `/api/audit` `/api/datasources` `/api/auth/*` `/health`，Swagger 在 `/docs` |
-| 🎯 外部公开基准 | `evaluation/eval_external_bank.py`：第三方问题+gold SQL（Spider dev）判对错；覆盖率/覆盖内正确率/拒答归因三张表 |
+| 🎯 外部公开基准 | `evaluation/eval_external_bank.py`（Spider dev `world_1`）+ `evaluation/eval_external_multi.py`（跨库 6 域：car_1 / flight_2 / employee_hire_evaluation / tvshow / cre_Doc_Template_Mgt / dog_kennels，6 份 YAML、0 行引擎改动）：第三方问题+gold SQL 判对错；覆盖率/覆盖内正确率/拒答归因 |
 | 🛡️ 外部对抗语料 | `evaluation/eval_sandbox_external.py`：76 条破坏性 + 23 条只读语料（含跨方言），报拦截率/**误杀率**/库不变性 |
 
 > 📂 **目录结构**（含 `apiroutes/` 路由层、`src/sqlpa/` 模块、`tests/`、`evaluation/` 详解）
@@ -355,6 +365,11 @@ curl -X POST http://localhost:8000/api/query \
   的 `a2_comparison.newly_covered` 逐题列出，可与 `external_bank_world_1.baseline.json`
   （A2 前快照）复跑核对。结果列按指标**登记顺序**确定性输出，题面并列顺序与之冲突时
   **fail-closed 拒答**（如 29/30），判分尺子一字未改。详见 `docs/evaluation.md`。
+  另已扩到 **Spider dev 跨库 6 域试点**（`car_1` 92 / `flight_2` 80 / `employee_hire_evaluation` 38 /
+  `tvshow` 62 / `cre_Doc_Template_Mgt` 84 / `dog_kennels` 82 题）：
+  覆盖 **77/438 = 17.6%**（分库 26.1% / 11.2% / 31.6% / 9.7% / 16.7% / 14.6%，宏平均 18.3%），
+  覆盖内正确 **77/77 = 100%**、**wrong 0**；每域只加 YAML（`config/semantic_*.yaml`）、内核 0 行改动——
+  仍是 **dev 集口径**，不冒充 held-out 泛化。
 - 第 8 条是**过程级指标**（与"结果对不对"正交）：工具选择 **100% (9/9)**、平均 **6.67 步**、
   无效步骤率 **1.6%**（仅 1 次合法路由拒绝，无硬异常/失败产物）、真因均落在候选**第 1 名**（@1/3/5 = 100%）、
   下钻决策 **50% 由确定性规则/门控直接给出、不消耗 LLM token**。它是 L4 决策轨迹（候选/选中/被拒+原因/门控）的下游产物 ——
@@ -397,9 +412,9 @@ pytest tests -q --cov=src/sqlpa --cov=apiroutes   # 全量离线测试 + 覆盖�
   一步 `python evaluation/run_all.py` 跑完全部 9 条离线评测线；入口脚本语法自检；
   前端 job 执行 `npm ci` + `npm run lint` + `npm run test` + `npm run build`。
 - **前端包体**：ECharts 改为按需引入（仅注册 line/bar/pie + grid/tooltip/legend/graphic/axisPointer/labelLayout）+
-  非首屏 tab 组件异步加载（Vite code-split）——主 JS 由约 1.2MB 降至约 **670KB**（gzip 233KB，含 v2 主题/复制/导出交互）；
-  主题切换只用 CSS 变量与一个 <4KB 的 `theme.js`，未引入 UI 框架或新依赖。同时修正归因图 `change_pct` 漏乘 100 的显示 bug
-  （旧版把 -20.8% 显示成 -0.2%，v2 verdict 卡与瀑布图统一按真实百分比展示）。
+  非首屏 tab 组件异步加载（Vite code-split）——主 JS 由约 1.2MB 降至约 **678KB**（gzip 237KB，含 v2 主题/复制/导出/hash/中止重试交互）；
+  主题切换只用 CSS 变量与一个纯函数 `theme.js`，未引入 UI 框架或新依赖；前端单测 **23 项**（含 `theme.test.js` / `urlState.test.js` / `clipboard.test.js` / `toast.test.js` / `shareCard.test.js`）。
+  同时修正归因图 `change_pct` 漏乘 100 的显示 bug（旧版把 -20.8% 显示成 -0.2%，v2 verdict 卡与瀑布图统一按真实百分比展示）。
 - **性能基线**：`tools/bench_api.py` 在进程内 TestClient 测 `/health`、`/api/metrics`、`/api/query`、`/api/analyze`
   的 P50/P95/P99（离线确定性路径、LLM 关闭），产物 `evaluation/reports/performance_bench.json`，口径与结果见
   [`docs/performance.md`](docs/performance.md)（单机基线，非生产压测）。
@@ -413,9 +428,9 @@ pytest tests -q --cov=src/sqlpa --cov=apiroutes   # 全量离线测试 + 覆盖�
 
 - **所谓"六 Agent"是编排上的六个阶段**，不是六个独立智能体；LLM 触点严格限定在**控制面**（意图识别、结论讲解、受限规划循环挑算子、假设验证环提假设），**永不生成 SQL、永不直连库、永不见原始行**。
 - **归因做了守恒自检与统计门控，但假阳性率仍未被精确度量**（门槛 5% 为经验值）。
-- **外部基准只有一个库、且用 dev 集**：30.8% 是开发集覆盖率、**不是泛化能力**；held-out 需 Spider 未公开 test gold。
-  A2 新算子在**独立的 singer/concert 域**有换域单测（`tests/test_query_spec_expressiveness.py`），
-  证明机制通用，但那仍不是第三方 held-out 语料上的泛化数字。
+- **外部基准均用 dev 集**：`world_1` 30.8% 与跨库 6 域试点（17.6%，覆盖内 100%、wrong 0）都是**开发集覆盖率，不是泛化能力**；
+  held-out 需 Spider 未公开 test gold。跨库试点证明"换域只写 YAML、0 行引擎改动"可复用到 6 个独立 schema，
+  但题面/dev 集可见、非独立 held-out；A2 新算子另有独立 singer/concert 域换域单测。
 - **未实现**：LangGraph 原生 Checkpointer（中断恢复/时间旅行）、Chroma 长时语义记忆、数据库原生 RLS、邮件/SMS 告警通道、口令找回 / MFA（需接外部服务/企业 IdP）；**字段级血缘是设计上不做**（见 `docs/architecture.md` 不做清单，当前只做表/列级静态解析）。
   **会话级工作记忆已实现**（见上文实现状态）；指标中心可视化增删改、反馈坏例导出与人工标注闭环、数据源注册/试连、用户管理、系统管理页、同步取数与 CSV 附件流、**登录失败锁定（进程内计数）与多设备会话管理**、请求 ID/访问日志、性能基线脚本均已补齐（本轮）。
   **登录失败锁定是单进程内存计数**（多 worker 各算各的）；**可观测性是最小集**（无分布式追踪 / Prometheus 端点），**性能基线是进程内基线而非生产压测** —— 详见 `docs/limitations.md`。

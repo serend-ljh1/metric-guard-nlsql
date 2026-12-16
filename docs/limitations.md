@@ -179,13 +179,24 @@
   因此保持 `second_annotator = "unavailable"`、`agreement = null`，**不虚构一致性数字**，
   也不留"没人填的标注表 + 空 κ 代码"这类看似做了、实则改变不了任何结论的空壳。
   若将来确有独立标注人，回填标注后即可用 `annotation_protocol.agreement` 升级本字段。
-- **外部基准只有一个库、且用的是 dev 集**：Spider `world_1`（3 张表）属 dev split，**建语义层时看过题面**，
-  因此 30.8% 是开发集覆盖率、**不是泛化能力**；有效样本量 65 个不同 gold SQL，规模小。
-  真正的 held-out 数字需要 Spider 未公开的 test gold（本机拿不到）。
-  完整 Spider dev 集在本机可达（`D:/ds harness/spider/dev.json`），但**只为 `world_1` 建了语义层配置**；
-  A2 未新建第二个 db 的 YAML，故**仍无跨库覆盖率数字**，不虚构。换域证据有两层：
-  ① `world_1` 换域 = 改 1 个 YAML、0 行业务代码；② A2 新算子在**独立的 singer/concert 域**
-  有端到端单测（`tests/test_query_spec_expressiveness.py`）。两者都不是第三方 held-out 语料上的泛化数字。
+- **外部基准均属 dev 集，不是 held-out test**：Spider `world_1`（30.8%）以及跨库 6 域试点
+  `car_1` 92 / `flight_2` 80 / `employee_hire_evaluation` 38 / `tvshow` 62 / `cre_Doc_Template_Mgt` 84 /
+  `dog_kennels` 82 题（合计 **77/438 = 17.6%** 开发集覆盖，分库 26.1% / 11.2% / 31.6% / 9.7% / 16.7% / 14.6%，
+  宏平均 18.3%；**覆盖内 77/77 = 100%**、**敢答且答错 0**）都属于 Spider dev；语义层在看过 schema/题面后编写，
+  因此覆盖率**不是泛化能力**；真正 held-out 数字需要 Spider 未公开的 test gold。
+- **跨库已新增 6 个独立域，但覆盖仍有限**：每域只加一份 YAML（`semantic_car_1.yaml` / `semantic_flight_2.yaml` /
+  `semantic_employee_hire_evaluation.yaml` / `semantic_tvshow.yaml` / `semantic_cre_doc_template_mgt.yaml` /
+  `semantic_dog_kennels.yaml`）+ 0 行引擎代码，证明配置驱动可换域；`flight_2` 因原库航班/城市字段带前后空格、
+  gold 用未去空格字面量返回 0 行（脏值边界）只覆盖 11.2%；新增 3 域按现有"单指标聚合"能力边界只收精确计数/
+  均值/最值问法，投影、argmax 实体、HAVING 返回 id、集合运算与列序不符问法均拒答（覆盖 9.7%–16.7%）。
+  其余 13 个 Spider dev 库、Spider train、BIRD、CSpider/DuSQL 尚未接入。
+  跨库结论只能表述为"**配置驱动在多域可复用**"，不能表述为"通用自然语言查询的高准确率"。
+- **语义层表达力的剩余边界**：`QuerySpec` 现有 `{指标(可并列多个，须同源) + 维度 +
+  过滤(等值/比较/区间/集合) + 组内筛选(可跨指标) + 派生(ratio/share)}`，
+  仍表达不了 **INTERSECT/UNION/EXCEPT 返回实体名、子查询比较（"大于任何亚洲国家"）、
+  任意列投影 / argmax（取最大者返回实体名）**。遇到这些句式系统**显式拒答**，
+  而不是"猜一个"。其中"投影/argmax"是**有意不做**：那会把系统变成通用查询构建器并稀释口径治理这条主线。
+  多度量与跨指标 HAVING 已于 A2 支持（world_1 覆盖率 25.0% → 30.8%，**零新增错答**）。
 - **语义层表达力的剩余边界**：`QuerySpec` 现有 `{指标(可并列多个，须同源) + 维度 +
   过滤(等值/比较/区间/集合) + 组内筛选(可跨指标) + 派生(ratio/share)}`，
   仍表达不了 **INTERSECT/UNION/EXCEPT 返回实体名、子查询比较（"大于任何亚洲国家"）、

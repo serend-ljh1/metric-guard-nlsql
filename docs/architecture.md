@@ -25,6 +25,12 @@ sqlpa/
 ├── demo_governance.py              #   治理面确定性演示（无需 Key）
 ├── config/settings.yaml            # 阈值/护栏/模式开关（改规则不改代码）
 ├── config/semantic_world.yaml      # ★ 第二个业务域语义层（Spider world_1）：换域只改 YAML，0 行业务代码
+├── config/semantic_car_1.yaml      # ★ 跨库试点域：汽车（car_1）
+├── config/semantic_flight_2.yaml   # ★ 跨库试点域：民航（flight_2）
+├── config/semantic_employee_hire_evaluation.yaml # ★ 跨库试点域：员工/门店
+├── config/semantic_tvshow.yaml     # ★ 跨库试点域：电视节目（tvshow）
+├── config/semantic_cre_doc_template_mgt.yaml # ★ 跨库试点域：文档模板（cre_Doc_Template_Mgt）
+├── config/semantic_dog_kennels.yaml # ★ 跨库试点域：宠物诊疗（dog_kennels）
 ├── .env.example                    # LLM Key / 端点模板
 ├── Dockerfile / docker-compose.yml # 一键容器化（api + web）
 ├── .github/workflows/ci.yml        # GitHub Actions：push/PR 自动跑离线测试 + 全部离线评测线 + 覆盖率门槛 + 前端 lint/test/build
@@ -93,7 +99,8 @@ sqlpa/
 │   ├── eval_decisions.py           #   归因决策(真Agent) 26 场景 + 6 BORDERLINE 判断题
 │   ├── eval_product.py             #   产品指标（命中率/降级率/认证率）
 │   ├── eval_alert_quality.py       # ★ 告警质量：阈值告警 vs 阈值+显著性门控（假阳性治理）
-│   ├── eval_external_bank.py       # ★ 外部公开基准（Spider dev）：覆盖率/覆盖内正确率/拒答归因
+│   ├── eval_external_bank.py       # ★ 外部公开基准（Spider dev world_1）：覆盖率/覆盖内正确率/拒答归因
+│   ├── eval_external_multi.py      # ★ 跨库外部基准（6 域试点，6 份 YAML/0 行引擎改动）
 │   ├── eval_sandbox_external.py    # ★ 沙箱外部对抗语料：危险拦截率/只读误杀率/库不变性
 │   ├── eval_attribution.py         # ★ 归因命中率（注入式真因，Ground Truth by Construction）
 │   ├── eval_attribution_llm_baseline.py # ★ 纯 LLM 对照臂（端到端：只给 schema+口径、自写 SQL；含 McNemar/bootstrap）

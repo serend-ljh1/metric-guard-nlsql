@@ -261,6 +261,42 @@
 - 测试：`tests/test_query_spec_expressiveness.py`（31 项，含算子白名单注入、反连接取补集、
   HAVING 端到端、多指标列序与同源校验、跨指标 HAVING、第二个域的换域验证、默认关闭的 fail-closed）。
 
+### 跨库外部基准试点（另 6 个域：car_1 / flight_2 / employee_hire_evaluation / tvshow / cre_Doc_Template_Mgt / dog_kennels）
+
+> 跑法：`python evaluation/eval_external_multi.py`（默认走 `evaluation/spider_probe/` 仓库内 probe，离线可复跑；
+> 也可 `--spider-root` 指向完整 Spider）。报告 `evaluation/reports/external_bank_multi.json`。
+> 目的：单域 `world_1` 之外，再验证**换域只加 YAML、不改引擎代码**在 6 个独立 schema 上成立。
+
+| 库（Spider dev） | 题数 | 覆盖（开发集口径） | 覆盖内正确 | 敢答且答错 | 语义层 YAML |
+|---|---:|---:|---:|---:|---|
+| `car_1`（汽车） | 92 | 24 (26.1%) | 24/24 | **0** | `config/semantic_car_1.yaml` |
+| `flight_2`（民航） | 80 | 9 (11.2%) | 9/9 | **0** | `config/semantic_flight_2.yaml` |
+| `employee_hire_evaluation`（人力门店） | 38 | 12 (31.6%) | 12/12 | **0** | `config/semantic_employee_hire_evaluation.yaml` |
+| `tvshow`（电视节目） | 62 | 6 (9.7%) | 6/6 | **0** | `config/semantic_tvshow.yaml` |
+| `cre_Doc_Template_Mgt`（文档模板） | 84 | 14 (16.7%) | 14/14 | **0** | `config/semantic_cre_doc_template_mgt.yaml` |
+| `dog_kennels`（宠物诊疗） | 82 | 12 (14.6%) | 12/12 | **0** | `config/semantic_dog_kennels.yaml` |
+| **合计** | **438** | **77 (17.6%)**；宏平均 18.3% | **77/77 = 100%** | **0** | 6 份，**核心引擎 0 行改动** |
+
+> ⚠️ 口径与边界：
+> - 六个库均属 **Spider dev 公开开发集**，语义层是看过 schema/问法后编写的 → **开发集覆盖率**，不是 held-out test 泛化准确率；
+>   覆盖内执行正确率与"敢答且答错=0"由 gold SQL 独立执行裁定，不因看过题面而放宽。
+> - 拒答原因完整保留在报告中（361/438 = 82.4%）：`no_metric` 182、`unsupported_pattern` 123、
+>   `unknown_entity` 41、`unsupported_combination` 10、`filter_conflict` 5。拒答是设计边界（argmax/排名、
+>   集合运算、OR/HAVING、行级列举、脏值字面量、固定输出列序不符等），不是"算错"。
+> - `flight_2` 覆盖率低（11.2%）有明确数据原因：`flights.SourceAirport/DestAirport` 与 `airports.City` 原值带前后空格
+>   （`' APG'` / `'Aberdeen '`），gold SQL 用未去空格字面量连接/过滤返回 0 行；配置因此只覆盖干净的航司/航班计数，
+>   不强行覆盖会与 gold 行集不一致的连接查询。
+> - 新增 3 域按现有语义层能力边界只收精确聚合问法：`tvshow` 覆盖按编剧计数、按语言过滤计数、按导演分组计数
+>   （6/62）；`cre_Doc_Template_Mgt` 覆盖文档/模板/段落/去重模板/模板类型与文档名过滤计数（14/84）；
+>   `dog_kennels` 覆盖治疗犬只计数、治疗专业人士计数、全体/治疗犬只平均年龄、最年长犬只年龄、最高收费金额（12/82）。
+>   这些域里的列投影、argmax 实体、HAVING 返回 id、集合运算均显式拒答；gold 分组列为 `(维度, 计数)` 而语义层固定输出
+>   `(计数, 维度)` 的问法不强行覆盖，避免列序错位。
+> - `_unknown_entity` 累计稳健性修正：多词取值整段匹配、句首/句界后的普通词不当作未知实体、
+>   `unknown_entity_stopwords` 忽略通用标签词，以及**引号紧贴已登记取值**（`'PPT'` / `'Summer Show'`）
+>   不把尾随引号算进 token（修复了 3 条误拒，均有单测）。
+> - 仍未接入：其余 Spider dev 库（如 `concert_singer` / `battle_death` / `voter_1` 等 13 个，多为小库/洞穴库）、
+>   Spider train、BIRD、CSpider/DuSQL；扩展时只需增加 probe 题集 + 语义层 YAML。
+
 ## 沙箱外部对抗语料（SQL 注入 / 越权写入）
 
 > 跑法：`python evaluation/eval_sandbox_external.py`（自带语料，离线可进 CI）；报告 `evaluation/reports/sandbox_external.md`。

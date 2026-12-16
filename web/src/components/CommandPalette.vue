@@ -7,12 +7,14 @@ const props = defineProps({ open: { type: Boolean, default: false } })
 const emit = defineEmits(['close', 'question', 'tab'])
 const q = ref('')
 const input = ref(null)
+const box = ref(null)
+let prevFocus = null
 const history = ref([])
 const metrics = ref([])
 const sel = ref(0)
 const tabs = [
   { key: 'analyze', label: '分析台', hint: '提问与归因' },
-  { key: 'govern', label: '治理看板', hint: '口径冲突与审计' },
+  { key: 'governance', label: '治理看板', hint: '口径冲突与审计' },
   { key: 'metrics', label: '指标中心', hint: '指标与维度治理' },
   { key: 'workspace', label: '我的工作台', hint: '历史 / 收藏 / 标注' },
   { key: 'admin', label: '系统管理', hint: '数据源 / 用户 / 存储' },
@@ -55,7 +57,19 @@ function choose(item) {
 }
 function onKey(e) {
   if (!props.open) return
-  if (e.key === 'Escape') { emit('close'); return }
+  if (e.key === 'Escape') { e.preventDefault(); emit('close'); return }
+  if (e.key === 'Tab') {
+    // 焦点陷阱：Tab / Shift+Tab 在面板内循环，不把焦点漏到背后的页面
+    const root = box.value
+    if (!root) return
+    const els = [...root.querySelectorAll('button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])')]
+    if (!els.length) { e.preventDefault(); return }
+    const first = els[0], last = els[els.length - 1]
+    const active = document.activeElement
+    if (e.shiftKey && (active === first || !root.contains(active))) { e.preventDefault(); last.focus() }
+    else if (!e.shiftKey && (active === last || !root.contains(active))) { e.preventDefault(); first.focus() }
+    return
+  }
   if (e.key === 'ArrowDown') { e.preventDefault(); sel.value = Math.min(sel.value + 1, flat.value.length - 1) }
   if (e.key === 'ArrowUp') { e.preventDefault(); sel.value = Math.max(sel.value - 1, 0) }
   if (e.key === 'Enter') { e.preventDefault(); choose(flat.value[sel.value]) }
@@ -67,21 +81,40 @@ function globalKey(e) {
 }
 onMounted(() => { load(); window.addEventListener('keydown', globalKey); window.addEventListener('keydown', onKey) })
 onBeforeUnmount(() => { window.removeEventListener('keydown', globalKey); window.removeEventListener('keydown', onKey) })
-watch(() => props.open, async (v) => { if (v) { await nextTick(); input.value?.focus(); load() } })
+watch(() => props.open, async (v) => {
+  if (v) {
+    prevFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    await nextTick()
+    input.value?.focus()
+    load()
+  } else {
+    await nextTick()
+    const back = prevFocus
+    prevFocus = null
+    // 打开时焦点元素还在且不是 body → 原路还原；否则回退到搜索触发按钮，避免焦点丢到 body
+    if (back && back.isConnected && back !== document.body && typeof back.focus === 'function') {
+      back.focus()
+    } else {
+      document.querySelector('.op-btn.search')?.focus()
+    }
+  }
+})
 </script>
 
 <template>
   <div v-if="open" class="mask" @click.self="emit('close')">
-    <div class="palette">
+    <div ref="box" class="palette" role="dialog" aria-modal="true" aria-label="命令面板">
       <div class="p-row">
-        <span class="glyph">⌕</span>
-        <input ref="input" v-model="q" placeholder="搜索问题、口径或页签…" />
+        <span class="glyph" aria-hidden="true">⌕</span>
+        <input ref="input" v-model="q" placeholder="搜索问题、口径或页签…"
+               aria-label="搜索问题、口径或页签" />
         <span class="esc">ESC</span>
       </div>
-      <div class="results">
+      <div class="results" role="listbox" aria-label="搜索结果">
         <template v-for="g in groups" :key="g.label">
           <div class="g-label">{{ g.label }}</div>
-          <button v-for="it in g.items" :key="it.kind + it.val"
+          <button v-for="it in g.items" :key="it.kind + it.val" role="option"
+                  :aria-selected="Boolean(flat[sel] && flat[sel].val === it.val && flat[sel].kind === it.kind)"
                   :class="['item', { on: flat[sel] && flat[sel].val === it.val && flat[sel].kind === it.kind }]"
                   @click="choose(it)">
             <span class="i-title">{{ it.title }}</span><span class="i-sub">{{ it.sub }}</span>

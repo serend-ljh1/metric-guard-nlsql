@@ -1,0 +1,110 @@
+# ============================================================================
+# 第六个业务域语义层：Spider `tvshow`（公开基准库，非本项目自有数据）
+#
+# 用途：跨库外部基准的电视节目域 —— 换域只加 YAML，不改引擎代码。
+# 覆盖：按语言过滤的电视频道计数、按编剧过滤的卡通计数、按导演分组的卡通计数；
+#       行级列举、argmax、OR/INTERSECT/EXCEPT、HAVING 等句式显式拒答。
+# ============================================================================
+
+dimensions:
+  - {key: director, name: 导演, sql_fragment: "c.Directed_by"}
+
+filter_templates:
+  language: "tc.Language {op} {value}"
+  written_by: "c.Written_by {op} {value}"
+
+filter_ops:
+  language: {eq: "=", ne: "!=", in: "IN", nin: "NOT IN"}
+  written_by: {eq: "=", ne: "!=", in: "IN", nin: "NOT IN"}
+
+metric_ops:
+  eq: "="
+  ne: "!="
+  lt: "<"
+  lte: "<="
+  gt: ">"
+  gte: ">="
+  between: "BETWEEN"
+  in: "IN"
+
+metrics:
+  - key: tv_channels_count
+    name: 电视频道数
+    desc: 电视频道个数（COUNT(*)），可按语言过滤
+    metric_expr: "COUNT(*)"
+    from_clause: "FROM TV_Channel tc"
+    join_clause: ""
+    where_core: "1=1"
+    support_dims: []
+    support_filters: [language]
+    owner: 数据组-电视域
+    version: v1
+    additive: true
+
+  - key: cartoons_written_by_count
+    name: 指定编剧的卡通数
+    desc: 指定编剧创作的卡通个数（COUNT(*)），可按编剧过滤
+    metric_expr: "COUNT(*)"
+    from_clause: "FROM Cartoon c"
+    join_clause: ""
+    where_core: "1=1"
+    support_dims: []
+    support_filters: [written_by]
+    owner: 数据组-电视域
+    version: v1
+    additive: true
+
+  - key: cartoons_by_director_count
+    name: 各导演的卡通数
+    desc: 按导演分组的卡通个数（COUNT(*)）
+    metric_expr: "COUNT(*)"
+    from_clause: "FROM Cartoon c"
+    join_clause: ""
+    where_core: "1=1"
+    support_dims: [director]
+    support_filters: []
+    owner: 数据组-电视域
+    version: v1
+    additive: true
+
+matcher_keywords:
+  metrics:
+    tv_channels_count:
+      - "how many tv channel"
+      - "how many tv channels"
+    cartoons_written_by_count:
+      - "how many cartoons were written by"
+      - "number of cartoones written by"
+      - "number of cartoons written by"
+    cartoons_by_director_count:
+      - "number of cartoons directed by each"
+      - "how many cartoons did each director"
+
+  dimensions:
+    director: ["each of the listed directors", "each director", "each of the directors"]
+
+  filter_values:
+    language:
+      column: "TV_Channel.Language"
+    written_by:
+      column: "Cartoon.Written_by"
+
+  unknown_entity_stopwords: ["tv", "channel", "channels", "language", "cartoon", "cartoons"]
+
+  unsupported_patterns:
+    - pattern: "\\b(?:most|largest|greatest|highest|lowest|fewest|least|biggest|smallest|best|worst|top\\s+\\d+|maximum|minimum)\\b"
+      reason: "取最大/最小者（argmax）或排名语义：语义层只返回度量值"
+    - pattern: "\\bor\\b|\\bboth\\b|\\beither\\b"
+      reason: "析取/交集条件（OR / both / either）"
+    - pattern: "\\b(?:intersect|except|union)\\b"
+      reason: "集合运算（INTERSECT/EXCEPT/UNION）"
+
+permissions:
+  roles:
+    analyst:
+      allowed_tables: "*"
+      allowed_columns: "*"
+    admin:
+      allowed_tables: "*"
+      allowed_columns: "*"
+  sensitive_columns: {}

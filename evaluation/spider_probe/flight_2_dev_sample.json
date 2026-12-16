@@ -1,0 +1,11265 @@
+[
+  {
+    "db_id": "flight_2",
+    "query": "SELECT Country FROM AIRLINES WHERE Airline  =  \"JetBlue Airways\"",
+    "query_toks": [
+      "SELECT",
+      "Country",
+      "FROM",
+      "AIRLINES",
+      "WHERE",
+      "Airline",
+      "=",
+      "``",
+      "JetBlue",
+      "Airways",
+      "''"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "country",
+      "from",
+      "airlines",
+      "where",
+      "airline",
+      "=",
+      "value"
+    ],
+    "question": "Which country does Airline \"JetBlue Airways\" belong to?",
+    "question_toks": [
+      "Which",
+      "country",
+      "does",
+      "Airline",
+      "``",
+      "JetBlue",
+      "Airways",
+      "''",
+      "belong",
+      "to",
+      "?"
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            0
+          ]
+        ],
+        "conds": []
+      },
+      "select": [
+        false,
+        [
+          [
+            0,
+            [
+              0,
+              [
+                0,
+                4,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [
+        [
+          false,
+          2,
+          [
+            0,
+            [
+              0,
+              2,
+              false
+            ],
+            null
+          ],
+          "\"JetBlue Airways\"",
+          null
+        ]
+      ],
+      "groupBy": [],
+      "having": [],
+      "orderBy": [],
+      "limit": null,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT Country FROM AIRLINES WHERE Airline  =  \"JetBlue Airways\"",
+    "query_toks": [
+      "SELECT",
+      "Country",
+      "FROM",
+      "AIRLINES",
+      "WHERE",
+      "Airline",
+      "=",
+      "``",
+      "JetBlue",
+      "Airways",
+      "''"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "country",
+      "from",
+      "airlines",
+      "where",
+      "airline",
+      "=",
+      "value"
+    ],
+    "question": "What country is Jetblue Airways affiliated with?",
+    "question_toks": [
+      "What",
+      "country",
+      "is",
+      "Jetblue",
+      "Airways",
+      "affiliated",
+      "with",
+      "?"
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            0
+          ]
+        ],
+        "conds": []
+      },
+      "select": [
+        false,
+        [
+          [
+            0,
+            [
+              0,
+              [
+                0,
+                4,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [
+        [
+          false,
+          2,
+          [
+            0,
+            [
+              0,
+              2,
+              false
+            ],
+            null
+          ],
+          "\"JetBlue Airways\"",
+          null
+        ]
+      ],
+      "groupBy": [],
+      "having": [],
+      "orderBy": [],
+      "limit": null,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT Abbreviation FROM AIRLINES WHERE Airline  =  \"JetBlue Airways\"",
+    "query_toks": [
+      "SELECT",
+      "Abbreviation",
+      "FROM",
+      "AIRLINES",
+      "WHERE",
+      "Airline",
+      "=",
+      "``",
+      "JetBlue",
+      "Airways",
+      "''"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "abbreviation",
+      "from",
+      "airlines",
+      "where",
+      "airline",
+      "=",
+      "value"
+    ],
+    "question": "What is the abbreviation of Airline \"JetBlue Airways\"?",
+    "question_toks": [
+      "What",
+      "is",
+      "the",
+      "abbreviation",
+      "of",
+      "Airline",
+      "``",
+      "JetBlue",
+      "Airways",
+      "''",
+      "?"
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            0
+          ]
+        ],
+        "conds": []
+      },
+      "select": [
+        false,
+        [
+          [
+            0,
+            [
+              0,
+              [
+                0,
+                3,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [
+        [
+          false,
+          2,
+          [
+            0,
+            [
+              0,
+              2,
+              false
+            ],
+            null
+          ],
+          "\"JetBlue Airways\"",
+          null
+        ]
+      ],
+      "groupBy": [],
+      "having": [],
+      "orderBy": [],
+      "limit": null,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT Abbreviation FROM AIRLINES WHERE Airline  =  \"JetBlue Airways\"",
+    "query_toks": [
+      "SELECT",
+      "Abbreviation",
+      "FROM",
+      "AIRLINES",
+      "WHERE",
+      "Airline",
+      "=",
+      "``",
+      "JetBlue",
+      "Airways",
+      "''"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "abbreviation",
+      "from",
+      "airlines",
+      "where",
+      "airline",
+      "=",
+      "value"
+    ],
+    "question": "Which abbreviation corresponds to Jetblue Airways?",
+    "question_toks": [
+      "Which",
+      "abbreviation",
+      "corresponds",
+      "to",
+      "Jetblue",
+      "Airways",
+      "?"
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            0
+          ]
+        ],
+        "conds": []
+      },
+      "select": [
+        false,
+        [
+          [
+            0,
+            [
+              0,
+              [
+                0,
+                3,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [
+        [
+          false,
+          2,
+          [
+            0,
+            [
+              0,
+              2,
+              false
+            ],
+            null
+          ],
+          "\"JetBlue Airways\"",
+          null
+        ]
+      ],
+      "groupBy": [],
+      "having": [],
+      "orderBy": [],
+      "limit": null,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT Airline ,  Abbreviation FROM AIRLINES WHERE Country  =  \"USA\"",
+    "query_toks": [
+      "SELECT",
+      "Airline",
+      ",",
+      "Abbreviation",
+      "FROM",
+      "AIRLINES",
+      "WHERE",
+      "Country",
+      "=",
+      "``",
+      "USA",
+      "''"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "airline",
+      ",",
+      "abbreviation",
+      "from",
+      "airlines",
+      "where",
+      "country",
+      "=",
+      "value"
+    ],
+    "question": "List all airline names and their abbreviations in \"USA\".",
+    "question_toks": [
+      "List",
+      "all",
+      "airline",
+      "names",
+      "and",
+      "their",
+      "abbreviations",
+      "in",
+      "``",
+      "USA",
+      "''",
+      "."
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            0
+          ]
+        ],
+        "conds": []
+      },
+      "select": [
+        false,
+        [
+          [
+            0,
+            [
+              0,
+              [
+                0,
+                2,
+                false
+              ],
+              null
+            ]
+          ],
+          [
+            0,
+            [
+              0,
+              [
+                0,
+                3,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [
+        [
+          false,
+          2,
+          [
+            0,
+            [
+              0,
+              4,
+              false
+            ],
+            null
+          ],
+          "\"USA\"",
+          null
+        ]
+      ],
+      "groupBy": [],
+      "having": [],
+      "orderBy": [],
+      "limit": null,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT Airline ,  Abbreviation FROM AIRLINES WHERE Country  =  \"USA\"",
+    "query_toks": [
+      "SELECT",
+      "Airline",
+      ",",
+      "Abbreviation",
+      "FROM",
+      "AIRLINES",
+      "WHERE",
+      "Country",
+      "=",
+      "``",
+      "USA",
+      "''"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "airline",
+      ",",
+      "abbreviation",
+      "from",
+      "airlines",
+      "where",
+      "country",
+      "=",
+      "value"
+    ],
+    "question": "What are the airline names and abbreviations for airlines in the USA?",
+    "question_toks": [
+      "What",
+      "are",
+      "the",
+      "airline",
+      "names",
+      "and",
+      "abbreviations",
+      "for",
+      "airlines",
+      "in",
+      "the",
+      "USA",
+      "?"
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            0
+          ]
+        ],
+        "conds": []
+      },
+      "select": [
+        false,
+        [
+          [
+            0,
+            [
+              0,
+              [
+                0,
+                2,
+                false
+              ],
+              null
+            ]
+          ],
+          [
+            0,
+            [
+              0,
+              [
+                0,
+                3,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [
+        [
+          false,
+          2,
+          [
+            0,
+            [
+              0,
+              4,
+              false
+            ],
+            null
+          ],
+          "\"USA\"",
+          null
+        ]
+      ],
+      "groupBy": [],
+      "having": [],
+      "orderBy": [],
+      "limit": null,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT AirportCode ,  AirportName FROM AIRPORTS WHERE city  =  \"Anthony\"",
+    "query_toks": [
+      "SELECT",
+      "AirportCode",
+      ",",
+      "AirportName",
+      "FROM",
+      "AIRPORTS",
+      "WHERE",
+      "city",
+      "=",
+      "``",
+      "Anthony",
+      "''"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "airportcode",
+      ",",
+      "airportname",
+      "from",
+      "airports",
+      "where",
+      "city",
+      "=",
+      "value"
+    ],
+    "question": "List the airport code and name in the city of Anthony.",
+    "question_toks": [
+      "List",
+      "the",
+      "airport",
+      "code",
+      "and",
+      "name",
+      "in",
+      "the",
+      "city",
+      "of",
+      "Anthony",
+      "."
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            1
+          ]
+        ],
+        "conds": []
+      },
+      "select": [
+        false,
+        [
+          [
+            0,
+            [
+              0,
+              [
+                0,
+                6,
+                false
+              ],
+              null
+            ]
+          ],
+          [
+            0,
+            [
+              0,
+              [
+                0,
+                7,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [
+        [
+          false,
+          2,
+          [
+            0,
+            [
+              0,
+              5,
+              false
+            ],
+            null
+          ],
+          "\"Anthony\"",
+          null
+        ]
+      ],
+      "groupBy": [],
+      "having": [],
+      "orderBy": [],
+      "limit": null,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT AirportCode ,  AirportName FROM AIRPORTS WHERE city  =  \"Anthony\"",
+    "query_toks": [
+      "SELECT",
+      "AirportCode",
+      ",",
+      "AirportName",
+      "FROM",
+      "AIRPORTS",
+      "WHERE",
+      "city",
+      "=",
+      "``",
+      "Anthony",
+      "''"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "airportcode",
+      ",",
+      "airportname",
+      "from",
+      "airports",
+      "where",
+      "city",
+      "=",
+      "value"
+    ],
+    "question": "Give the airport code and airport name corresonding to the city Anthony.",
+    "question_toks": [
+      "Give",
+      "the",
+      "airport",
+      "code",
+      "and",
+      "airport",
+      "name",
+      "corresonding",
+      "to",
+      "the",
+      "city",
+      "Anthony",
+      "."
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            1
+          ]
+        ],
+        "conds": []
+      },
+      "select": [
+        false,
+        [
+          [
+            0,
+            [
+              0,
+              [
+                0,
+                6,
+                false
+              ],
+              null
+            ]
+          ],
+          [
+            0,
+            [
+              0,
+              [
+                0,
+                7,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [
+        [
+          false,
+          2,
+          [
+            0,
+            [
+              0,
+              5,
+              false
+            ],
+            null
+          ],
+          "\"Anthony\"",
+          null
+        ]
+      ],
+      "groupBy": [],
+      "having": [],
+      "orderBy": [],
+      "limit": null,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT count(*) FROM AIRLINES",
+    "query_toks": [
+      "SELECT",
+      "count",
+      "(",
+      "*",
+      ")",
+      "FROM",
+      "AIRLINES"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "count",
+      "(",
+      "*",
+      ")",
+      "from",
+      "airlines"
+    ],
+    "question": "How many airlines do we have?",
+    "question_toks": [
+      "How",
+      "many",
+      "airlines",
+      "do",
+      "we",
+      "have",
+      "?"
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            0
+          ]
+        ],
+        "conds": []
+      },
+      "select": [
+        false,
+        [
+          [
+            3,
+            [
+              0,
+              [
+                0,
+                0,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [],
+      "groupBy": [],
+      "having": [],
+      "orderBy": [],
+      "limit": null,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT count(*) FROM AIRLINES",
+    "query_toks": [
+      "SELECT",
+      "count",
+      "(",
+      "*",
+      ")",
+      "FROM",
+      "AIRLINES"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "count",
+      "(",
+      "*",
+      ")",
+      "from",
+      "airlines"
+    ],
+    "question": "What is the total number of airlines?",
+    "question_toks": [
+      "What",
+      "is",
+      "the",
+      "total",
+      "number",
+      "of",
+      "airlines",
+      "?"
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            0
+          ]
+        ],
+        "conds": []
+      },
+      "select": [
+        false,
+        [
+          [
+            3,
+            [
+              0,
+              [
+                0,
+                0,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [],
+      "groupBy": [],
+      "having": [],
+      "orderBy": [],
+      "limit": null,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT count(*) FROM AIRPORTS",
+    "query_toks": [
+      "SELECT",
+      "count",
+      "(",
+      "*",
+      ")",
+      "FROM",
+      "AIRPORTS"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "count",
+      "(",
+      "*",
+      ")",
+      "from",
+      "airports"
+    ],
+    "question": "How many airports do we have?",
+    "question_toks": [
+      "How",
+      "many",
+      "airports",
+      "do",
+      "we",
+      "have",
+      "?"
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            1
+          ]
+        ],
+        "conds": []
+      },
+      "select": [
+        false,
+        [
+          [
+            3,
+            [
+              0,
+              [
+                0,
+                0,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [],
+      "groupBy": [],
+      "having": [],
+      "orderBy": [],
+      "limit": null,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT count(*) FROM AIRPORTS",
+    "query_toks": [
+      "SELECT",
+      "count",
+      "(",
+      "*",
+      ")",
+      "FROM",
+      "AIRPORTS"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "count",
+      "(",
+      "*",
+      ")",
+      "from",
+      "airports"
+    ],
+    "question": "Return the number of  airports.",
+    "question_toks": [
+      "Return",
+      "the",
+      "number",
+      "of",
+      "airports",
+      "."
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            1
+          ]
+        ],
+        "conds": []
+      },
+      "select": [
+        false,
+        [
+          [
+            3,
+            [
+              0,
+              [
+                0,
+                0,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [],
+      "groupBy": [],
+      "having": [],
+      "orderBy": [],
+      "limit": null,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT count(*) FROM FLIGHTS",
+    "query_toks": [
+      "SELECT",
+      "count",
+      "(",
+      "*",
+      ")",
+      "FROM",
+      "FLIGHTS"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "count",
+      "(",
+      "*",
+      ")",
+      "from",
+      "flights"
+    ],
+    "question": "How many flights do we have?",
+    "question_toks": [
+      "How",
+      "many",
+      "flights",
+      "do",
+      "we",
+      "have",
+      "?"
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            2
+          ]
+        ],
+        "conds": []
+      },
+      "select": [
+        false,
+        [
+          [
+            3,
+            [
+              0,
+              [
+                0,
+                0,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [],
+      "groupBy": [],
+      "having": [],
+      "orderBy": [],
+      "limit": null,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT count(*) FROM FLIGHTS",
+    "query_toks": [
+      "SELECT",
+      "count",
+      "(",
+      "*",
+      ")",
+      "FROM",
+      "FLIGHTS"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "count",
+      "(",
+      "*",
+      ")",
+      "from",
+      "flights"
+    ],
+    "question": "Return the number of flights.",
+    "question_toks": [
+      "Return",
+      "the",
+      "number",
+      "of",
+      "flights",
+      "."
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            2
+          ]
+        ],
+        "conds": []
+      },
+      "select": [
+        false,
+        [
+          [
+            3,
+            [
+              0,
+              [
+                0,
+                0,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [],
+      "groupBy": [],
+      "having": [],
+      "orderBy": [],
+      "limit": null,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT Airline FROM AIRLINES WHERE Abbreviation  =  \"UAL\"",
+    "query_toks": [
+      "SELECT",
+      "Airline",
+      "FROM",
+      "AIRLINES",
+      "WHERE",
+      "Abbreviation",
+      "=",
+      "``",
+      "UAL",
+      "''"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "airline",
+      "from",
+      "airlines",
+      "where",
+      "abbreviation",
+      "=",
+      "value"
+    ],
+    "question": "Which airline has abbreviation 'UAL'?",
+    "question_toks": [
+      "Which",
+      "airline",
+      "has",
+      "abbreviation",
+      "'UAL",
+      "'",
+      "?"
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            0
+          ]
+        ],
+        "conds": []
+      },
+      "select": [
+        false,
+        [
+          [
+            0,
+            [
+              0,
+              [
+                0,
+                2,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [
+        [
+          false,
+          2,
+          [
+            0,
+            [
+              0,
+              3,
+              false
+            ],
+            null
+          ],
+          "\"UAL\"",
+          null
+        ]
+      ],
+      "groupBy": [],
+      "having": [],
+      "orderBy": [],
+      "limit": null,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT Airline FROM AIRLINES WHERE Abbreviation  =  \"UAL\"",
+    "query_toks": [
+      "SELECT",
+      "Airline",
+      "FROM",
+      "AIRLINES",
+      "WHERE",
+      "Abbreviation",
+      "=",
+      "``",
+      "UAL",
+      "''"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "airline",
+      "from",
+      "airlines",
+      "where",
+      "abbreviation",
+      "=",
+      "value"
+    ],
+    "question": "Give the airline with abbreviation 'UAL'.",
+    "question_toks": [
+      "Give",
+      "the",
+      "airline",
+      "with",
+      "abbreviation",
+      "'UAL",
+      "'",
+      "."
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            0
+          ]
+        ],
+        "conds": []
+      },
+      "select": [
+        false,
+        [
+          [
+            0,
+            [
+              0,
+              [
+                0,
+                2,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [
+        [
+          false,
+          2,
+          [
+            0,
+            [
+              0,
+              3,
+              false
+            ],
+            null
+          ],
+          "\"UAL\"",
+          null
+        ]
+      ],
+      "groupBy": [],
+      "having": [],
+      "orderBy": [],
+      "limit": null,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT count(*) FROM AIRLINES WHERE Country  =  \"USA\"",
+    "query_toks": [
+      "SELECT",
+      "count",
+      "(",
+      "*",
+      ")",
+      "FROM",
+      "AIRLINES",
+      "WHERE",
+      "Country",
+      "=",
+      "``",
+      "USA",
+      "''"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "count",
+      "(",
+      "*",
+      ")",
+      "from",
+      "airlines",
+      "where",
+      "country",
+      "=",
+      "value"
+    ],
+    "question": "How many airlines are from USA?",
+    "question_toks": [
+      "How",
+      "many",
+      "airlines",
+      "are",
+      "from",
+      "USA",
+      "?"
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            0
+          ]
+        ],
+        "conds": []
+      },
+      "select": [
+        false,
+        [
+          [
+            3,
+            [
+              0,
+              [
+                0,
+                0,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [
+        [
+          false,
+          2,
+          [
+            0,
+            [
+              0,
+              4,
+              false
+            ],
+            null
+          ],
+          "\"USA\"",
+          null
+        ]
+      ],
+      "groupBy": [],
+      "having": [],
+      "orderBy": [],
+      "limit": null,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT count(*) FROM AIRLINES WHERE Country  =  \"USA\"",
+    "query_toks": [
+      "SELECT",
+      "count",
+      "(",
+      "*",
+      ")",
+      "FROM",
+      "AIRLINES",
+      "WHERE",
+      "Country",
+      "=",
+      "``",
+      "USA",
+      "''"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "count",
+      "(",
+      "*",
+      ")",
+      "from",
+      "airlines",
+      "where",
+      "country",
+      "=",
+      "value"
+    ],
+    "question": "Return the number of airlines in the USA.",
+    "question_toks": [
+      "Return",
+      "the",
+      "number",
+      "of",
+      "airlines",
+      "in",
+      "the",
+      "USA",
+      "."
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            0
+          ]
+        ],
+        "conds": []
+      },
+      "select": [
+        false,
+        [
+          [
+            3,
+            [
+              0,
+              [
+                0,
+                0,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [
+        [
+          false,
+          2,
+          [
+            0,
+            [
+              0,
+              4,
+              false
+            ],
+            null
+          ],
+          "\"USA\"",
+          null
+        ]
+      ],
+      "groupBy": [],
+      "having": [],
+      "orderBy": [],
+      "limit": null,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT City ,  Country FROM AIRPORTS WHERE AirportName  =  \"Alton\"",
+    "query_toks": [
+      "SELECT",
+      "City",
+      ",",
+      "Country",
+      "FROM",
+      "AIRPORTS",
+      "WHERE",
+      "AirportName",
+      "=",
+      "``",
+      "Alton",
+      "''"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "city",
+      ",",
+      "country",
+      "from",
+      "airports",
+      "where",
+      "airportname",
+      "=",
+      "value"
+    ],
+    "question": "Which city and country is the Alton airport at?",
+    "question_toks": [
+      "Which",
+      "city",
+      "and",
+      "country",
+      "is",
+      "the",
+      "Alton",
+      "airport",
+      "at",
+      "?"
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            1
+          ]
+        ],
+        "conds": []
+      },
+      "select": [
+        false,
+        [
+          [
+            0,
+            [
+              0,
+              [
+                0,
+                5,
+                false
+              ],
+              null
+            ]
+          ],
+          [
+            0,
+            [
+              0,
+              [
+                0,
+                8,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [
+        [
+          false,
+          2,
+          [
+            0,
+            [
+              0,
+              7,
+              false
+            ],
+            null
+          ],
+          "\"Alton\"",
+          null
+        ]
+      ],
+      "groupBy": [],
+      "having": [],
+      "orderBy": [],
+      "limit": null,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT City ,  Country FROM AIRPORTS WHERE AirportName  =  \"Alton\"",
+    "query_toks": [
+      "SELECT",
+      "City",
+      ",",
+      "Country",
+      "FROM",
+      "AIRPORTS",
+      "WHERE",
+      "AirportName",
+      "=",
+      "``",
+      "Alton",
+      "''"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "city",
+      ",",
+      "country",
+      "from",
+      "airports",
+      "where",
+      "airportname",
+      "=",
+      "value"
+    ],
+    "question": "Give the city and country for the Alton airport.",
+    "question_toks": [
+      "Give",
+      "the",
+      "city",
+      "and",
+      "country",
+      "for",
+      "the",
+      "Alton",
+      "airport",
+      "."
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            1
+          ]
+        ],
+        "conds": []
+      },
+      "select": [
+        false,
+        [
+          [
+            0,
+            [
+              0,
+              [
+                0,
+                5,
+                false
+              ],
+              null
+            ]
+          ],
+          [
+            0,
+            [
+              0,
+              [
+                0,
+                8,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [
+        [
+          false,
+          2,
+          [
+            0,
+            [
+              0,
+              7,
+              false
+            ],
+            null
+          ],
+          "\"Alton\"",
+          null
+        ]
+      ],
+      "groupBy": [],
+      "having": [],
+      "orderBy": [],
+      "limit": null,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT AirportName FROM AIRPORTS WHERE AirportCode  =  \"AKO\"",
+    "query_toks": [
+      "SELECT",
+      "AirportName",
+      "FROM",
+      "AIRPORTS",
+      "WHERE",
+      "AirportCode",
+      "=",
+      "``",
+      "AKO",
+      "''"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "airportname",
+      "from",
+      "airports",
+      "where",
+      "airportcode",
+      "=",
+      "value"
+    ],
+    "question": "What is the airport name for airport 'AKO'?",
+    "question_toks": [
+      "What",
+      "is",
+      "the",
+      "airport",
+      "name",
+      "for",
+      "airport",
+      "'AKO",
+      "'",
+      "?"
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            1
+          ]
+        ],
+        "conds": []
+      },
+      "select": [
+        false,
+        [
+          [
+            0,
+            [
+              0,
+              [
+                0,
+                7,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [
+        [
+          false,
+          2,
+          [
+            0,
+            [
+              0,
+              6,
+              false
+            ],
+            null
+          ],
+          "\"AKO\"",
+          null
+        ]
+      ],
+      "groupBy": [],
+      "having": [],
+      "orderBy": [],
+      "limit": null,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT AirportName FROM AIRPORTS WHERE AirportCode  =  \"AKO\"",
+    "query_toks": [
+      "SELECT",
+      "AirportName",
+      "FROM",
+      "AIRPORTS",
+      "WHERE",
+      "AirportCode",
+      "=",
+      "``",
+      "AKO",
+      "''"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "airportname",
+      "from",
+      "airports",
+      "where",
+      "airportcode",
+      "=",
+      "value"
+    ],
+    "question": "Return the name of the airport with code 'AKO'.",
+    "question_toks": [
+      "Return",
+      "the",
+      "name",
+      "of",
+      "the",
+      "airport",
+      "with",
+      "code",
+      "'AKO",
+      "'",
+      "."
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            1
+          ]
+        ],
+        "conds": []
+      },
+      "select": [
+        false,
+        [
+          [
+            0,
+            [
+              0,
+              [
+                0,
+                7,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [
+        [
+          false,
+          2,
+          [
+            0,
+            [
+              0,
+              6,
+              false
+            ],
+            null
+          ],
+          "\"AKO\"",
+          null
+        ]
+      ],
+      "groupBy": [],
+      "having": [],
+      "orderBy": [],
+      "limit": null,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT AirportName FROM AIRPORTS WHERE City = \"Aberdeen\"",
+    "query_toks": [
+      "SELECT",
+      "AirportName",
+      "FROM",
+      "AIRPORTS",
+      "WHERE",
+      "City",
+      "=",
+      "``",
+      "Aberdeen",
+      "''"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "airportname",
+      "from",
+      "airports",
+      "where",
+      "city",
+      "=",
+      "value"
+    ],
+    "question": "What are airport names at City 'Aberdeen'?",
+    "question_toks": [
+      "What",
+      "are",
+      "airport",
+      "names",
+      "at",
+      "City",
+      "'Aberdeen",
+      "'",
+      "?"
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            1
+          ]
+        ],
+        "conds": []
+      },
+      "select": [
+        false,
+        [
+          [
+            0,
+            [
+              0,
+              [
+                0,
+                7,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [
+        [
+          false,
+          2,
+          [
+            0,
+            [
+              0,
+              5,
+              false
+            ],
+            null
+          ],
+          "\"Aberdeen\"",
+          null
+        ]
+      ],
+      "groupBy": [],
+      "having": [],
+      "orderBy": [],
+      "limit": null,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT AirportName FROM AIRPORTS WHERE City = \"Aberdeen\"",
+    "query_toks": [
+      "SELECT",
+      "AirportName",
+      "FROM",
+      "AIRPORTS",
+      "WHERE",
+      "City",
+      "=",
+      "``",
+      "Aberdeen",
+      "''"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "airportname",
+      "from",
+      "airports",
+      "where",
+      "city",
+      "=",
+      "value"
+    ],
+    "question": "What are the names of airports in Aberdeen?",
+    "question_toks": [
+      "What",
+      "are",
+      "the",
+      "names",
+      "of",
+      "airports",
+      "in",
+      "Aberdeen",
+      "?"
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            1
+          ]
+        ],
+        "conds": []
+      },
+      "select": [
+        false,
+        [
+          [
+            0,
+            [
+              0,
+              [
+                0,
+                7,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [
+        [
+          false,
+          2,
+          [
+            0,
+            [
+              0,
+              5,
+              false
+            ],
+            null
+          ],
+          "\"Aberdeen\"",
+          null
+        ]
+      ],
+      "groupBy": [],
+      "having": [],
+      "orderBy": [],
+      "limit": null,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT count(*) FROM FLIGHTS WHERE SourceAirport  =  \"APG\"",
+    "query_toks": [
+      "SELECT",
+      "count",
+      "(",
+      "*",
+      ")",
+      "FROM",
+      "FLIGHTS",
+      "WHERE",
+      "SourceAirport",
+      "=",
+      "``",
+      "APG",
+      "''"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "count",
+      "(",
+      "*",
+      ")",
+      "from",
+      "flights",
+      "where",
+      "sourceairport",
+      "=",
+      "value"
+    ],
+    "question": "How many flights depart from 'APG'?",
+    "question_toks": [
+      "How",
+      "many",
+      "flights",
+      "depart",
+      "from",
+      "'APG",
+      "'",
+      "?"
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            2
+          ]
+        ],
+        "conds": []
+      },
+      "select": [
+        false,
+        [
+          [
+            3,
+            [
+              0,
+              [
+                0,
+                0,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [
+        [
+          false,
+          2,
+          [
+            0,
+            [
+              0,
+              12,
+              false
+            ],
+            null
+          ],
+          "\"APG\"",
+          null
+        ]
+      ],
+      "groupBy": [],
+      "having": [],
+      "orderBy": [],
+      "limit": null,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT count(*) FROM FLIGHTS WHERE SourceAirport  =  \"APG\"",
+    "query_toks": [
+      "SELECT",
+      "count",
+      "(",
+      "*",
+      ")",
+      "FROM",
+      "FLIGHTS",
+      "WHERE",
+      "SourceAirport",
+      "=",
+      "``",
+      "APG",
+      "''"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "count",
+      "(",
+      "*",
+      ")",
+      "from",
+      "flights",
+      "where",
+      "sourceairport",
+      "=",
+      "value"
+    ],
+    "question": "Count the number of flights departing from 'APG'.",
+    "question_toks": [
+      "Count",
+      "the",
+      "number",
+      "of",
+      "flights",
+      "departing",
+      "from",
+      "'APG",
+      "'",
+      "."
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            2
+          ]
+        ],
+        "conds": []
+      },
+      "select": [
+        false,
+        [
+          [
+            3,
+            [
+              0,
+              [
+                0,
+                0,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [
+        [
+          false,
+          2,
+          [
+            0,
+            [
+              0,
+              12,
+              false
+            ],
+            null
+          ],
+          "\"APG\"",
+          null
+        ]
+      ],
+      "groupBy": [],
+      "having": [],
+      "orderBy": [],
+      "limit": null,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT count(*) FROM FLIGHTS WHERE DestAirport  =  \"ATO\"",
+    "query_toks": [
+      "SELECT",
+      "count",
+      "(",
+      "*",
+      ")",
+      "FROM",
+      "FLIGHTS",
+      "WHERE",
+      "DestAirport",
+      "=",
+      "``",
+      "ATO",
+      "''"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "count",
+      "(",
+      "*",
+      ")",
+      "from",
+      "flights",
+      "where",
+      "destairport",
+      "=",
+      "value"
+    ],
+    "question": "How many flights have destination ATO?",
+    "question_toks": [
+      "How",
+      "many",
+      "flights",
+      "have",
+      "destination",
+      "ATO",
+      "?"
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            2
+          ]
+        ],
+        "conds": []
+      },
+      "select": [
+        false,
+        [
+          [
+            3,
+            [
+              0,
+              [
+                0,
+                0,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [
+        [
+          false,
+          2,
+          [
+            0,
+            [
+              0,
+              13,
+              false
+            ],
+            null
+          ],
+          "\"ATO\"",
+          null
+        ]
+      ],
+      "groupBy": [],
+      "having": [],
+      "orderBy": [],
+      "limit": null,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT count(*) FROM FLIGHTS WHERE DestAirport  =  \"ATO\"",
+    "query_toks": [
+      "SELECT",
+      "count",
+      "(",
+      "*",
+      ")",
+      "FROM",
+      "FLIGHTS",
+      "WHERE",
+      "DestAirport",
+      "=",
+      "``",
+      "ATO",
+      "''"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "count",
+      "(",
+      "*",
+      ")",
+      "from",
+      "flights",
+      "where",
+      "destairport",
+      "=",
+      "value"
+    ],
+    "question": "Count the number of flights into ATO.",
+    "question_toks": [
+      "Count",
+      "the",
+      "number",
+      "of",
+      "flights",
+      "into",
+      "ATO",
+      "."
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            2
+          ]
+        ],
+        "conds": []
+      },
+      "select": [
+        false,
+        [
+          [
+            3,
+            [
+              0,
+              [
+                0,
+                0,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [
+        [
+          false,
+          2,
+          [
+            0,
+            [
+              0,
+              13,
+              false
+            ],
+            null
+          ],
+          "\"ATO\"",
+          null
+        ]
+      ],
+      "groupBy": [],
+      "having": [],
+      "orderBy": [],
+      "limit": null,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT count(*) FROM FLIGHTS AS T1 JOIN AIRPORTS AS T2 ON T1.SourceAirport  =  T2.AirportCode WHERE T2.City  =  \"Aberdeen\"",
+    "query_toks": [
+      "SELECT",
+      "count",
+      "(",
+      "*",
+      ")",
+      "FROM",
+      "FLIGHTS",
+      "AS",
+      "T1",
+      "JOIN",
+      "AIRPORTS",
+      "AS",
+      "T2",
+      "ON",
+      "T1.SourceAirport",
+      "=",
+      "T2.AirportCode",
+      "WHERE",
+      "T2.City",
+      "=",
+      "``",
+      "Aberdeen",
+      "''"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "count",
+      "(",
+      "*",
+      ")",
+      "from",
+      "flights",
+      "as",
+      "t1",
+      "join",
+      "airports",
+      "as",
+      "t2",
+      "on",
+      "t1",
+      ".",
+      "sourceairport",
+      "=",
+      "t2",
+      ".",
+      "airportcode",
+      "where",
+      "t2",
+      ".",
+      "city",
+      "=",
+      "value"
+    ],
+    "question": "How many flights depart from City Aberdeen?",
+    "question_toks": [
+      "How",
+      "many",
+      "flights",
+      "depart",
+      "from",
+      "City",
+      "Aberdeen",
+      "?"
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            2
+          ],
+          [
+            "table_unit",
+            1
+          ]
+        ],
+        "conds": [
+          [
+            false,
+            2,
+            [
+              0,
+              [
+                0,
+                12,
+                false
+              ],
+              null
+            ],
+            [
+              0,
+              6,
+              false
+            ],
+            null
+          ]
+        ]
+      },
+      "select": [
+        false,
+        [
+          [
+            3,
+            [
+              0,
+              [
+                0,
+                0,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [
+        [
+          false,
+          2,
+          [
+            0,
+            [
+              0,
+              5,
+              false
+            ],
+            null
+          ],
+          "\"Aberdeen\"",
+          null
+        ]
+      ],
+      "groupBy": [],
+      "having": [],
+      "orderBy": [],
+      "limit": null,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT count(*) FROM FLIGHTS AS T1 JOIN AIRPORTS AS T2 ON T1.SourceAirport  =  T2.AirportCode WHERE T2.City  =  \"Aberdeen\"",
+    "query_toks": [
+      "SELECT",
+      "count",
+      "(",
+      "*",
+      ")",
+      "FROM",
+      "FLIGHTS",
+      "AS",
+      "T1",
+      "JOIN",
+      "AIRPORTS",
+      "AS",
+      "T2",
+      "ON",
+      "T1.SourceAirport",
+      "=",
+      "T2.AirportCode",
+      "WHERE",
+      "T2.City",
+      "=",
+      "``",
+      "Aberdeen",
+      "''"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "count",
+      "(",
+      "*",
+      ")",
+      "from",
+      "flights",
+      "as",
+      "t1",
+      "join",
+      "airports",
+      "as",
+      "t2",
+      "on",
+      "t1",
+      ".",
+      "sourceairport",
+      "=",
+      "t2",
+      ".",
+      "airportcode",
+      "where",
+      "t2",
+      ".",
+      "city",
+      "=",
+      "value"
+    ],
+    "question": "Return the number of flights departing from Aberdeen.",
+    "question_toks": [
+      "Return",
+      "the",
+      "number",
+      "of",
+      "flights",
+      "departing",
+      "from",
+      "Aberdeen",
+      "."
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            2
+          ],
+          [
+            "table_unit",
+            1
+          ]
+        ],
+        "conds": [
+          [
+            false,
+            2,
+            [
+              0,
+              [
+                0,
+                12,
+                false
+              ],
+              null
+            ],
+            [
+              0,
+              6,
+              false
+            ],
+            null
+          ]
+        ]
+      },
+      "select": [
+        false,
+        [
+          [
+            3,
+            [
+              0,
+              [
+                0,
+                0,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [
+        [
+          false,
+          2,
+          [
+            0,
+            [
+              0,
+              5,
+              false
+            ],
+            null
+          ],
+          "\"Aberdeen\"",
+          null
+        ]
+      ],
+      "groupBy": [],
+      "having": [],
+      "orderBy": [],
+      "limit": null,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT count(*) FROM FLIGHTS AS T1 JOIN AIRPORTS AS T2 ON T1.DestAirport  =  T2.AirportCode WHERE T2.City  =  \"Aberdeen\"",
+    "query_toks": [
+      "SELECT",
+      "count",
+      "(",
+      "*",
+      ")",
+      "FROM",
+      "FLIGHTS",
+      "AS",
+      "T1",
+      "JOIN",
+      "AIRPORTS",
+      "AS",
+      "T2",
+      "ON",
+      "T1.DestAirport",
+      "=",
+      "T2.AirportCode",
+      "WHERE",
+      "T2.City",
+      "=",
+      "``",
+      "Aberdeen",
+      "''"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "count",
+      "(",
+      "*",
+      ")",
+      "from",
+      "flights",
+      "as",
+      "t1",
+      "join",
+      "airports",
+      "as",
+      "t2",
+      "on",
+      "t1",
+      ".",
+      "destairport",
+      "=",
+      "t2",
+      ".",
+      "airportcode",
+      "where",
+      "t2",
+      ".",
+      "city",
+      "=",
+      "value"
+    ],
+    "question": "How many flights arriving in Aberdeen city?",
+    "question_toks": [
+      "How",
+      "many",
+      "flights",
+      "arriving",
+      "in",
+      "Aberdeen",
+      "city",
+      "?"
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            2
+          ],
+          [
+            "table_unit",
+            1
+          ]
+        ],
+        "conds": [
+          [
+            false,
+            2,
+            [
+              0,
+              [
+                0,
+                13,
+                false
+              ],
+              null
+            ],
+            [
+              0,
+              6,
+              false
+            ],
+            null
+          ]
+        ]
+      },
+      "select": [
+        false,
+        [
+          [
+            3,
+            [
+              0,
+              [
+                0,
+                0,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [
+        [
+          false,
+          2,
+          [
+            0,
+            [
+              0,
+              5,
+              false
+            ],
+            null
+          ],
+          "\"Aberdeen\"",
+          null
+        ]
+      ],
+      "groupBy": [],
+      "having": [],
+      "orderBy": [],
+      "limit": null,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT count(*) FROM FLIGHTS AS T1 JOIN AIRPORTS AS T2 ON T1.DestAirport  =  T2.AirportCode WHERE T2.City  =  \"Aberdeen\"",
+    "query_toks": [
+      "SELECT",
+      "count",
+      "(",
+      "*",
+      ")",
+      "FROM",
+      "FLIGHTS",
+      "AS",
+      "T1",
+      "JOIN",
+      "AIRPORTS",
+      "AS",
+      "T2",
+      "ON",
+      "T1.DestAirport",
+      "=",
+      "T2.AirportCode",
+      "WHERE",
+      "T2.City",
+      "=",
+      "``",
+      "Aberdeen",
+      "''"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "count",
+      "(",
+      "*",
+      ")",
+      "from",
+      "flights",
+      "as",
+      "t1",
+      "join",
+      "airports",
+      "as",
+      "t2",
+      "on",
+      "t1",
+      ".",
+      "destairport",
+      "=",
+      "t2",
+      ".",
+      "airportcode",
+      "where",
+      "t2",
+      ".",
+      "city",
+      "=",
+      "value"
+    ],
+    "question": "Return the number of flights arriving in Aberdeen.",
+    "question_toks": [
+      "Return",
+      "the",
+      "number",
+      "of",
+      "flights",
+      "arriving",
+      "in",
+      "Aberdeen",
+      "."
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            2
+          ],
+          [
+            "table_unit",
+            1
+          ]
+        ],
+        "conds": [
+          [
+            false,
+            2,
+            [
+              0,
+              [
+                0,
+                13,
+                false
+              ],
+              null
+            ],
+            [
+              0,
+              6,
+              false
+            ],
+            null
+          ]
+        ]
+      },
+      "select": [
+        false,
+        [
+          [
+            3,
+            [
+              0,
+              [
+                0,
+                0,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [
+        [
+          false,
+          2,
+          [
+            0,
+            [
+              0,
+              5,
+              false
+            ],
+            null
+          ],
+          "\"Aberdeen\"",
+          null
+        ]
+      ],
+      "groupBy": [],
+      "having": [],
+      "orderBy": [],
+      "limit": null,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT count(*) FROM FLIGHTS AS T1 JOIN AIRPORTS AS T2 ON T1.DestAirport  =  T2.AirportCode JOIN AIRPORTS AS T3 ON T1.SourceAirport  =  T3.AirportCode WHERE T2.City  =  \"Ashley\" AND T3.City  =  \"Aberdeen\"",
+    "query_toks": [
+      "SELECT",
+      "count",
+      "(",
+      "*",
+      ")",
+      "FROM",
+      "FLIGHTS",
+      "AS",
+      "T1",
+      "JOIN",
+      "AIRPORTS",
+      "AS",
+      "T2",
+      "ON",
+      "T1.DestAirport",
+      "=",
+      "T2.AirportCode",
+      "JOIN",
+      "AIRPORTS",
+      "AS",
+      "T3",
+      "ON",
+      "T1.SourceAirport",
+      "=",
+      "T3.AirportCode",
+      "WHERE",
+      "T2.City",
+      "=",
+      "``",
+      "Ashley",
+      "''",
+      "AND",
+      "T3.City",
+      "=",
+      "``",
+      "Aberdeen",
+      "''"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "count",
+      "(",
+      "*",
+      ")",
+      "from",
+      "flights",
+      "as",
+      "t1",
+      "join",
+      "airports",
+      "as",
+      "t2",
+      "on",
+      "t1",
+      ".",
+      "destairport",
+      "=",
+      "t2",
+      ".",
+      "airportcode",
+      "join",
+      "airports",
+      "as",
+      "t3",
+      "on",
+      "t1",
+      ".",
+      "sourceairport",
+      "=",
+      "t3",
+      ".",
+      "airportcode",
+      "where",
+      "t2",
+      ".",
+      "city",
+      "=",
+      "value",
+      "and",
+      "t3",
+      ".",
+      "city",
+      "=",
+      "value"
+    ],
+    "question": "How many flights depart from City 'Aberdeen' and have destination City 'Ashley'?",
+    "question_toks": [
+      "How",
+      "many",
+      "flights",
+      "depart",
+      "from",
+      "City",
+      "'Aberdeen",
+      "'",
+      "and",
+      "have",
+      "destination",
+      "City",
+      "'Ashley",
+      "'",
+      "?"
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            2
+          ],
+          [
+            "table_unit",
+            1
+          ],
+          [
+            "table_unit",
+            1
+          ]
+        ],
+        "conds": [
+          [
+            false,
+            2,
+            [
+              0,
+              [
+                0,
+                13,
+                false
+              ],
+              null
+            ],
+            [
+              0,
+              6,
+              false
+            ],
+            null
+          ],
+          "and",
+          [
+            false,
+            2,
+            [
+              0,
+              [
+                0,
+                12,
+                false
+              ],
+              null
+            ],
+            [
+              0,
+              6,
+              false
+            ],
+            null
+          ]
+        ]
+      },
+      "select": [
+        false,
+        [
+          [
+            3,
+            [
+              0,
+              [
+                0,
+                0,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [
+        [
+          false,
+          2,
+          [
+            0,
+            [
+              0,
+              5,
+              false
+            ],
+            null
+          ],
+          "\"Ashley\"",
+          null
+        ],
+        "and",
+        [
+          false,
+          2,
+          [
+            0,
+            [
+              0,
+              5,
+              false
+            ],
+            null
+          ],
+          "\"Aberdeen\"",
+          null
+        ]
+      ],
+      "groupBy": [],
+      "having": [],
+      "orderBy": [],
+      "limit": null,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT count(*) FROM FLIGHTS AS T1 JOIN AIRPORTS AS T2 ON T1.DestAirport  =  T2.AirportCode JOIN AIRPORTS AS T3 ON T1.SourceAirport  =  T3.AirportCode WHERE T2.City  =  \"Ashley\" AND T3.City  =  \"Aberdeen\"",
+    "query_toks": [
+      "SELECT",
+      "count",
+      "(",
+      "*",
+      ")",
+      "FROM",
+      "FLIGHTS",
+      "AS",
+      "T1",
+      "JOIN",
+      "AIRPORTS",
+      "AS",
+      "T2",
+      "ON",
+      "T1.DestAirport",
+      "=",
+      "T2.AirportCode",
+      "JOIN",
+      "AIRPORTS",
+      "AS",
+      "T3",
+      "ON",
+      "T1.SourceAirport",
+      "=",
+      "T3.AirportCode",
+      "WHERE",
+      "T2.City",
+      "=",
+      "``",
+      "Ashley",
+      "''",
+      "AND",
+      "T3.City",
+      "=",
+      "``",
+      "Aberdeen",
+      "''"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "count",
+      "(",
+      "*",
+      ")",
+      "from",
+      "flights",
+      "as",
+      "t1",
+      "join",
+      "airports",
+      "as",
+      "t2",
+      "on",
+      "t1",
+      ".",
+      "destairport",
+      "=",
+      "t2",
+      ".",
+      "airportcode",
+      "join",
+      "airports",
+      "as",
+      "t3",
+      "on",
+      "t1",
+      ".",
+      "sourceairport",
+      "=",
+      "t3",
+      ".",
+      "airportcode",
+      "where",
+      "t2",
+      ".",
+      "city",
+      "=",
+      "value",
+      "and",
+      "t3",
+      ".",
+      "city",
+      "=",
+      "value"
+    ],
+    "question": "How many flights fly from Aberdeen to Ashley?",
+    "question_toks": [
+      "How",
+      "many",
+      "flights",
+      "fly",
+      "from",
+      "Aberdeen",
+      "to",
+      "Ashley",
+      "?"
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            2
+          ],
+          [
+            "table_unit",
+            1
+          ],
+          [
+            "table_unit",
+            1
+          ]
+        ],
+        "conds": [
+          [
+            false,
+            2,
+            [
+              0,
+              [
+                0,
+                13,
+                false
+              ],
+              null
+            ],
+            [
+              0,
+              6,
+              false
+            ],
+            null
+          ],
+          "and",
+          [
+            false,
+            2,
+            [
+              0,
+              [
+                0,
+                12,
+                false
+              ],
+              null
+            ],
+            [
+              0,
+              6,
+              false
+            ],
+            null
+          ]
+        ]
+      },
+      "select": [
+        false,
+        [
+          [
+            3,
+            [
+              0,
+              [
+                0,
+                0,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [
+        [
+          false,
+          2,
+          [
+            0,
+            [
+              0,
+              5,
+              false
+            ],
+            null
+          ],
+          "\"Ashley\"",
+          null
+        ],
+        "and",
+        [
+          false,
+          2,
+          [
+            0,
+            [
+              0,
+              5,
+              false
+            ],
+            null
+          ],
+          "\"Aberdeen\"",
+          null
+        ]
+      ],
+      "groupBy": [],
+      "having": [],
+      "orderBy": [],
+      "limit": null,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT count(*) FROM FLIGHTS AS T1 JOIN AIRLINES AS T2 ON T1.Airline  =  T2.uid WHERE T2.Airline = \"JetBlue Airways\"",
+    "query_toks": [
+      "SELECT",
+      "count",
+      "(",
+      "*",
+      ")",
+      "FROM",
+      "FLIGHTS",
+      "AS",
+      "T1",
+      "JOIN",
+      "AIRLINES",
+      "AS",
+      "T2",
+      "ON",
+      "T1.Airline",
+      "=",
+      "T2.uid",
+      "WHERE",
+      "T2.Airline",
+      "=",
+      "``",
+      "JetBlue",
+      "Airways",
+      "''"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "count",
+      "(",
+      "*",
+      ")",
+      "from",
+      "flights",
+      "as",
+      "t1",
+      "join",
+      "airlines",
+      "as",
+      "t2",
+      "on",
+      "t1",
+      ".",
+      "airline",
+      "=",
+      "t2",
+      ".",
+      "uid",
+      "where",
+      "t2",
+      ".",
+      "airline",
+      "=",
+      "value"
+    ],
+    "question": "How many flights does airline 'JetBlue Airways' have?",
+    "question_toks": [
+      "How",
+      "many",
+      "flights",
+      "does",
+      "airline",
+      "'JetBlue",
+      "Airways",
+      "'",
+      "have",
+      "?"
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            2
+          ],
+          [
+            "table_unit",
+            0
+          ]
+        ],
+        "conds": [
+          [
+            false,
+            2,
+            [
+              0,
+              [
+                0,
+                10,
+                false
+              ],
+              null
+            ],
+            [
+              0,
+              1,
+              false
+            ],
+            null
+          ]
+        ]
+      },
+      "select": [
+        false,
+        [
+          [
+            3,
+            [
+              0,
+              [
+                0,
+                0,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [
+        [
+          false,
+          2,
+          [
+            0,
+            [
+              0,
+              2,
+              false
+            ],
+            null
+          ],
+          "\"JetBlue Airways\"",
+          null
+        ]
+      ],
+      "groupBy": [],
+      "having": [],
+      "orderBy": [],
+      "limit": null,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT count(*) FROM FLIGHTS AS T1 JOIN AIRLINES AS T2 ON T1.Airline  =  T2.uid WHERE T2.Airline = \"JetBlue Airways\"",
+    "query_toks": [
+      "SELECT",
+      "count",
+      "(",
+      "*",
+      ")",
+      "FROM",
+      "FLIGHTS",
+      "AS",
+      "T1",
+      "JOIN",
+      "AIRLINES",
+      "AS",
+      "T2",
+      "ON",
+      "T1.Airline",
+      "=",
+      "T2.uid",
+      "WHERE",
+      "T2.Airline",
+      "=",
+      "``",
+      "JetBlue",
+      "Airways",
+      "''"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "count",
+      "(",
+      "*",
+      ")",
+      "from",
+      "flights",
+      "as",
+      "t1",
+      "join",
+      "airlines",
+      "as",
+      "t2",
+      "on",
+      "t1",
+      ".",
+      "airline",
+      "=",
+      "t2",
+      ".",
+      "uid",
+      "where",
+      "t2",
+      ".",
+      "airline",
+      "=",
+      "value"
+    ],
+    "question": "Give the number of Jetblue Airways flights.",
+    "question_toks": [
+      "Give",
+      "the",
+      "number",
+      "of",
+      "Jetblue",
+      "Airways",
+      "flights",
+      "."
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            2
+          ],
+          [
+            "table_unit",
+            0
+          ]
+        ],
+        "conds": [
+          [
+            false,
+            2,
+            [
+              0,
+              [
+                0,
+                10,
+                false
+              ],
+              null
+            ],
+            [
+              0,
+              1,
+              false
+            ],
+            null
+          ]
+        ]
+      },
+      "select": [
+        false,
+        [
+          [
+            3,
+            [
+              0,
+              [
+                0,
+                0,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [
+        [
+          false,
+          2,
+          [
+            0,
+            [
+              0,
+              2,
+              false
+            ],
+            null
+          ],
+          "\"JetBlue Airways\"",
+          null
+        ]
+      ],
+      "groupBy": [],
+      "having": [],
+      "orderBy": [],
+      "limit": null,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT count(*) FROM AIRLINES AS T1 JOIN FLIGHTS AS T2 ON T2.Airline  =  T1.uid WHERE T1.Airline  =  \"United Airlines\" AND T2.DestAirport  =  \"ASY\"",
+    "query_toks": [
+      "SELECT",
+      "count",
+      "(",
+      "*",
+      ")",
+      "FROM",
+      "AIRLINES",
+      "AS",
+      "T1",
+      "JOIN",
+      "FLIGHTS",
+      "AS",
+      "T2",
+      "ON",
+      "T2.Airline",
+      "=",
+      "T1.uid",
+      "WHERE",
+      "T1.Airline",
+      "=",
+      "``",
+      "United",
+      "Airlines",
+      "''",
+      "AND",
+      "T2.DestAirport",
+      "=",
+      "``",
+      "ASY",
+      "''"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "count",
+      "(",
+      "*",
+      ")",
+      "from",
+      "airlines",
+      "as",
+      "t1",
+      "join",
+      "flights",
+      "as",
+      "t2",
+      "on",
+      "t2",
+      ".",
+      "airline",
+      "=",
+      "t1",
+      ".",
+      "uid",
+      "where",
+      "t1",
+      ".",
+      "airline",
+      "=",
+      "value",
+      "and",
+      "t2",
+      ".",
+      "destairport",
+      "=",
+      "value"
+    ],
+    "question": "How many 'United Airlines' flights go to Airport 'ASY'?",
+    "question_toks": [
+      "How",
+      "many",
+      "'United",
+      "Airlines",
+      "'",
+      "flights",
+      "go",
+      "to",
+      "Airport",
+      "'ASY",
+      "'",
+      "?"
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            0
+          ],
+          [
+            "table_unit",
+            2
+          ]
+        ],
+        "conds": [
+          [
+            false,
+            2,
+            [
+              0,
+              [
+                0,
+                10,
+                false
+              ],
+              null
+            ],
+            [
+              0,
+              1,
+              false
+            ],
+            null
+          ]
+        ]
+      },
+      "select": [
+        false,
+        [
+          [
+            3,
+            [
+              0,
+              [
+                0,
+                0,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [
+        [
+          false,
+          2,
+          [
+            0,
+            [
+              0,
+              2,
+              false
+            ],
+            null
+          ],
+          "\"United Airlines\"",
+          null
+        ],
+        "and",
+        [
+          false,
+          2,
+          [
+            0,
+            [
+              0,
+              13,
+              false
+            ],
+            null
+          ],
+          "\"ASY\"",
+          null
+        ]
+      ],
+      "groupBy": [],
+      "having": [],
+      "orderBy": [],
+      "limit": null,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT count(*) FROM AIRLINES AS T1 JOIN FLIGHTS AS T2 ON T2.Airline  =  T1.uid WHERE T1.Airline  =  \"United Airlines\" AND T2.DestAirport  =  \"ASY\"",
+    "query_toks": [
+      "SELECT",
+      "count",
+      "(",
+      "*",
+      ")",
+      "FROM",
+      "AIRLINES",
+      "AS",
+      "T1",
+      "JOIN",
+      "FLIGHTS",
+      "AS",
+      "T2",
+      "ON",
+      "T2.Airline",
+      "=",
+      "T1.uid",
+      "WHERE",
+      "T1.Airline",
+      "=",
+      "``",
+      "United",
+      "Airlines",
+      "''",
+      "AND",
+      "T2.DestAirport",
+      "=",
+      "``",
+      "ASY",
+      "''"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "count",
+      "(",
+      "*",
+      ")",
+      "from",
+      "airlines",
+      "as",
+      "t1",
+      "join",
+      "flights",
+      "as",
+      "t2",
+      "on",
+      "t2",
+      ".",
+      "airline",
+      "=",
+      "t1",
+      ".",
+      "uid",
+      "where",
+      "t1",
+      ".",
+      "airline",
+      "=",
+      "value",
+      "and",
+      "t2",
+      ".",
+      "destairport",
+      "=",
+      "value"
+    ],
+    "question": "Count the number of United Airlines flights arriving in ASY Airport.",
+    "question_toks": [
+      "Count",
+      "the",
+      "number",
+      "of",
+      "United",
+      "Airlines",
+      "flights",
+      "arriving",
+      "in",
+      "ASY",
+      "Airport",
+      "."
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            0
+          ],
+          [
+            "table_unit",
+            2
+          ]
+        ],
+        "conds": [
+          [
+            false,
+            2,
+            [
+              0,
+              [
+                0,
+                10,
+                false
+              ],
+              null
+            ],
+            [
+              0,
+              1,
+              false
+            ],
+            null
+          ]
+        ]
+      },
+      "select": [
+        false,
+        [
+          [
+            3,
+            [
+              0,
+              [
+                0,
+                0,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [
+        [
+          false,
+          2,
+          [
+            0,
+            [
+              0,
+              2,
+              false
+            ],
+            null
+          ],
+          "\"United Airlines\"",
+          null
+        ],
+        "and",
+        [
+          false,
+          2,
+          [
+            0,
+            [
+              0,
+              13,
+              false
+            ],
+            null
+          ],
+          "\"ASY\"",
+          null
+        ]
+      ],
+      "groupBy": [],
+      "having": [],
+      "orderBy": [],
+      "limit": null,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT count(*) FROM AIRLINES AS T1 JOIN FLIGHTS AS T2 ON T2.Airline  =  T1.uid WHERE T1.Airline  =  \"United Airlines\" AND T2.SourceAirport  =  \"AHD\"",
+    "query_toks": [
+      "SELECT",
+      "count",
+      "(",
+      "*",
+      ")",
+      "FROM",
+      "AIRLINES",
+      "AS",
+      "T1",
+      "JOIN",
+      "FLIGHTS",
+      "AS",
+      "T2",
+      "ON",
+      "T2.Airline",
+      "=",
+      "T1.uid",
+      "WHERE",
+      "T1.Airline",
+      "=",
+      "``",
+      "United",
+      "Airlines",
+      "''",
+      "AND",
+      "T2.SourceAirport",
+      "=",
+      "``",
+      "AHD",
+      "''"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "count",
+      "(",
+      "*",
+      ")",
+      "from",
+      "airlines",
+      "as",
+      "t1",
+      "join",
+      "flights",
+      "as",
+      "t2",
+      "on",
+      "t2",
+      ".",
+      "airline",
+      "=",
+      "t1",
+      ".",
+      "uid",
+      "where",
+      "t1",
+      ".",
+      "airline",
+      "=",
+      "value",
+      "and",
+      "t2",
+      ".",
+      "sourceairport",
+      "=",
+      "value"
+    ],
+    "question": "How many 'United Airlines' flights depart from Airport 'AHD'?",
+    "question_toks": [
+      "How",
+      "many",
+      "'United",
+      "Airlines",
+      "'",
+      "flights",
+      "depart",
+      "from",
+      "Airport",
+      "'AHD",
+      "'",
+      "?"
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            0
+          ],
+          [
+            "table_unit",
+            2
+          ]
+        ],
+        "conds": [
+          [
+            false,
+            2,
+            [
+              0,
+              [
+                0,
+                10,
+                false
+              ],
+              null
+            ],
+            [
+              0,
+              1,
+              false
+            ],
+            null
+          ]
+        ]
+      },
+      "select": [
+        false,
+        [
+          [
+            3,
+            [
+              0,
+              [
+                0,
+                0,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [
+        [
+          false,
+          2,
+          [
+            0,
+            [
+              0,
+              2,
+              false
+            ],
+            null
+          ],
+          "\"United Airlines\"",
+          null
+        ],
+        "and",
+        [
+          false,
+          2,
+          [
+            0,
+            [
+              0,
+              12,
+              false
+            ],
+            null
+          ],
+          "\"AHD\"",
+          null
+        ]
+      ],
+      "groupBy": [],
+      "having": [],
+      "orderBy": [],
+      "limit": null,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT count(*) FROM AIRLINES AS T1 JOIN FLIGHTS AS T2 ON T2.Airline  =  T1.uid WHERE T1.Airline  =  \"United Airlines\" AND T2.SourceAirport  =  \"AHD\"",
+    "query_toks": [
+      "SELECT",
+      "count",
+      "(",
+      "*",
+      ")",
+      "FROM",
+      "AIRLINES",
+      "AS",
+      "T1",
+      "JOIN",
+      "FLIGHTS",
+      "AS",
+      "T2",
+      "ON",
+      "T2.Airline",
+      "=",
+      "T1.uid",
+      "WHERE",
+      "T1.Airline",
+      "=",
+      "``",
+      "United",
+      "Airlines",
+      "''",
+      "AND",
+      "T2.SourceAirport",
+      "=",
+      "``",
+      "AHD",
+      "''"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "count",
+      "(",
+      "*",
+      ")",
+      "from",
+      "airlines",
+      "as",
+      "t1",
+      "join",
+      "flights",
+      "as",
+      "t2",
+      "on",
+      "t2",
+      ".",
+      "airline",
+      "=",
+      "t1",
+      ".",
+      "uid",
+      "where",
+      "t1",
+      ".",
+      "airline",
+      "=",
+      "value",
+      "and",
+      "t2",
+      ".",
+      "sourceairport",
+      "=",
+      "value"
+    ],
+    "question": "Return the number of United Airlines flights leaving from AHD Airport.",
+    "question_toks": [
+      "Return",
+      "the",
+      "number",
+      "of",
+      "United",
+      "Airlines",
+      "flights",
+      "leaving",
+      "from",
+      "AHD",
+      "Airport",
+      "."
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            0
+          ],
+          [
+            "table_unit",
+            2
+          ]
+        ],
+        "conds": [
+          [
+            false,
+            2,
+            [
+              0,
+              [
+                0,
+                10,
+                false
+              ],
+              null
+            ],
+            [
+              0,
+              1,
+              false
+            ],
+            null
+          ]
+        ]
+      },
+      "select": [
+        false,
+        [
+          [
+            3,
+            [
+              0,
+              [
+                0,
+                0,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [
+        [
+          false,
+          2,
+          [
+            0,
+            [
+              0,
+              2,
+              false
+            ],
+            null
+          ],
+          "\"United Airlines\"",
+          null
+        ],
+        "and",
+        [
+          false,
+          2,
+          [
+            0,
+            [
+              0,
+              12,
+              false
+            ],
+            null
+          ],
+          "\"AHD\"",
+          null
+        ]
+      ],
+      "groupBy": [],
+      "having": [],
+      "orderBy": [],
+      "limit": null,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT count(*) FROM FLIGHTS AS T1 JOIN AIRPORTS AS T2 ON T1.DestAirport  =  T2.AirportCode JOIN AIRLINES AS T3 ON T3.uid  =  T1.Airline WHERE T2.City  =  \"Aberdeen\" AND T3.Airline  =  \"United Airlines\"",
+    "query_toks": [
+      "SELECT",
+      "count",
+      "(",
+      "*",
+      ")",
+      "FROM",
+      "FLIGHTS",
+      "AS",
+      "T1",
+      "JOIN",
+      "AIRPORTS",
+      "AS",
+      "T2",
+      "ON",
+      "T1.DestAirport",
+      "=",
+      "T2.AirportCode",
+      "JOIN",
+      "AIRLINES",
+      "AS",
+      "T3",
+      "ON",
+      "T3.uid",
+      "=",
+      "T1.Airline",
+      "WHERE",
+      "T2.City",
+      "=",
+      "``",
+      "Aberdeen",
+      "''",
+      "AND",
+      "T3.Airline",
+      "=",
+      "``",
+      "United",
+      "Airlines",
+      "''"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "count",
+      "(",
+      "*",
+      ")",
+      "from",
+      "flights",
+      "as",
+      "t1",
+      "join",
+      "airports",
+      "as",
+      "t2",
+      "on",
+      "t1",
+      ".",
+      "destairport",
+      "=",
+      "t2",
+      ".",
+      "airportcode",
+      "join",
+      "airlines",
+      "as",
+      "t3",
+      "on",
+      "t3",
+      ".",
+      "uid",
+      "=",
+      "t1",
+      ".",
+      "airline",
+      "where",
+      "t2",
+      ".",
+      "city",
+      "=",
+      "value",
+      "and",
+      "t3",
+      ".",
+      "airline",
+      "=",
+      "value"
+    ],
+    "question": "How many United Airlines flights go to City 'Aberdeen'?",
+    "question_toks": [
+      "How",
+      "many",
+      "United",
+      "Airlines",
+      "flights",
+      "go",
+      "to",
+      "City",
+      "'Aberdeen",
+      "'",
+      "?"
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            2
+          ],
+          [
+            "table_unit",
+            1
+          ],
+          [
+            "table_unit",
+            0
+          ]
+        ],
+        "conds": [
+          [
+            false,
+            2,
+            [
+              0,
+              [
+                0,
+                13,
+                false
+              ],
+              null
+            ],
+            [
+              0,
+              6,
+              false
+            ],
+            null
+          ],
+          "and",
+          [
+            false,
+            2,
+            [
+              0,
+              [
+                0,
+                1,
+                false
+              ],
+              null
+            ],
+            [
+              0,
+              10,
+              false
+            ],
+            null
+          ]
+        ]
+      },
+      "select": [
+        false,
+        [
+          [
+            3,
+            [
+              0,
+              [
+                0,
+                0,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [
+        [
+          false,
+          2,
+          [
+            0,
+            [
+              0,
+              5,
+              false
+            ],
+            null
+          ],
+          "\"Aberdeen\"",
+          null
+        ],
+        "and",
+        [
+          false,
+          2,
+          [
+            0,
+            [
+              0,
+              2,
+              false
+            ],
+            null
+          ],
+          "\"United Airlines\"",
+          null
+        ]
+      ],
+      "groupBy": [],
+      "having": [],
+      "orderBy": [],
+      "limit": null,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT count(*) FROM FLIGHTS AS T1 JOIN AIRPORTS AS T2 ON T1.DestAirport  =  T2.AirportCode JOIN AIRLINES AS T3 ON T3.uid  =  T1.Airline WHERE T2.City  =  \"Aberdeen\" AND T3.Airline  =  \"United Airlines\"",
+    "query_toks": [
+      "SELECT",
+      "count",
+      "(",
+      "*",
+      ")",
+      "FROM",
+      "FLIGHTS",
+      "AS",
+      "T1",
+      "JOIN",
+      "AIRPORTS",
+      "AS",
+      "T2",
+      "ON",
+      "T1.DestAirport",
+      "=",
+      "T2.AirportCode",
+      "JOIN",
+      "AIRLINES",
+      "AS",
+      "T3",
+      "ON",
+      "T3.uid",
+      "=",
+      "T1.Airline",
+      "WHERE",
+      "T2.City",
+      "=",
+      "``",
+      "Aberdeen",
+      "''",
+      "AND",
+      "T3.Airline",
+      "=",
+      "``",
+      "United",
+      "Airlines",
+      "''"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "count",
+      "(",
+      "*",
+      ")",
+      "from",
+      "flights",
+      "as",
+      "t1",
+      "join",
+      "airports",
+      "as",
+      "t2",
+      "on",
+      "t1",
+      ".",
+      "destairport",
+      "=",
+      "t2",
+      ".",
+      "airportcode",
+      "join",
+      "airlines",
+      "as",
+      "t3",
+      "on",
+      "t3",
+      ".",
+      "uid",
+      "=",
+      "t1",
+      ".",
+      "airline",
+      "where",
+      "t2",
+      ".",
+      "city",
+      "=",
+      "value",
+      "and",
+      "t3",
+      ".",
+      "airline",
+      "=",
+      "value"
+    ],
+    "question": "Count the number of United Airlines flights that arrive in Aberdeen.",
+    "question_toks": [
+      "Count",
+      "the",
+      "number",
+      "of",
+      "United",
+      "Airlines",
+      "flights",
+      "that",
+      "arrive",
+      "in",
+      "Aberdeen",
+      "."
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            2
+          ],
+          [
+            "table_unit",
+            1
+          ],
+          [
+            "table_unit",
+            0
+          ]
+        ],
+        "conds": [
+          [
+            false,
+            2,
+            [
+              0,
+              [
+                0,
+                13,
+                false
+              ],
+              null
+            ],
+            [
+              0,
+              6,
+              false
+            ],
+            null
+          ],
+          "and",
+          [
+            false,
+            2,
+            [
+              0,
+              [
+                0,
+                1,
+                false
+              ],
+              null
+            ],
+            [
+              0,
+              10,
+              false
+            ],
+            null
+          ]
+        ]
+      },
+      "select": [
+        false,
+        [
+          [
+            3,
+            [
+              0,
+              [
+                0,
+                0,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [
+        [
+          false,
+          2,
+          [
+            0,
+            [
+              0,
+              5,
+              false
+            ],
+            null
+          ],
+          "\"Aberdeen\"",
+          null
+        ],
+        "and",
+        [
+          false,
+          2,
+          [
+            0,
+            [
+              0,
+              2,
+              false
+            ],
+            null
+          ],
+          "\"United Airlines\"",
+          null
+        ]
+      ],
+      "groupBy": [],
+      "having": [],
+      "orderBy": [],
+      "limit": null,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT T1.City FROM AIRPORTS AS T1 JOIN FLIGHTS AS T2 ON T1.AirportCode  =  T2.DestAirport GROUP BY T1.City ORDER BY count(*) DESC LIMIT 1",
+    "query_toks": [
+      "SELECT",
+      "T1.City",
+      "FROM",
+      "AIRPORTS",
+      "AS",
+      "T1",
+      "JOIN",
+      "FLIGHTS",
+      "AS",
+      "T2",
+      "ON",
+      "T1.AirportCode",
+      "=",
+      "T2.DestAirport",
+      "GROUP",
+      "BY",
+      "T1.City",
+      "ORDER",
+      "BY",
+      "count",
+      "(",
+      "*",
+      ")",
+      "DESC",
+      "LIMIT",
+      "1"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "t1",
+      ".",
+      "city",
+      "from",
+      "airports",
+      "as",
+      "t1",
+      "join",
+      "flights",
+      "as",
+      "t2",
+      "on",
+      "t1",
+      ".",
+      "airportcode",
+      "=",
+      "t2",
+      ".",
+      "destairport",
+      "group",
+      "by",
+      "t1",
+      ".",
+      "city",
+      "order",
+      "by",
+      "count",
+      "(",
+      "*",
+      ")",
+      "desc",
+      "limit",
+      "value"
+    ],
+    "question": "Which city has most number of arriving flights?",
+    "question_toks": [
+      "Which",
+      "city",
+      "has",
+      "most",
+      "number",
+      "of",
+      "arriving",
+      "flights",
+      "?"
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            1
+          ],
+          [
+            "table_unit",
+            2
+          ]
+        ],
+        "conds": [
+          [
+            false,
+            2,
+            [
+              0,
+              [
+                0,
+                6,
+                false
+              ],
+              null
+            ],
+            [
+              0,
+              13,
+              false
+            ],
+            null
+          ]
+        ]
+      },
+      "select": [
+        false,
+        [
+          [
+            0,
+            [
+              0,
+              [
+                0,
+                5,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [],
+      "groupBy": [
+        [
+          0,
+          5,
+          false
+        ]
+      ],
+      "having": [],
+      "orderBy": [
+        "desc",
+        [
+          [
+            0,
+            [
+              3,
+              0,
+              false
+            ],
+            null
+          ]
+        ]
+      ],
+      "limit": 1,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT T1.City FROM AIRPORTS AS T1 JOIN FLIGHTS AS T2 ON T1.AirportCode  =  T2.DestAirport GROUP BY T1.City ORDER BY count(*) DESC LIMIT 1",
+    "query_toks": [
+      "SELECT",
+      "T1.City",
+      "FROM",
+      "AIRPORTS",
+      "AS",
+      "T1",
+      "JOIN",
+      "FLIGHTS",
+      "AS",
+      "T2",
+      "ON",
+      "T1.AirportCode",
+      "=",
+      "T2.DestAirport",
+      "GROUP",
+      "BY",
+      "T1.City",
+      "ORDER",
+      "BY",
+      "count",
+      "(",
+      "*",
+      ")",
+      "DESC",
+      "LIMIT",
+      "1"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "t1",
+      ".",
+      "city",
+      "from",
+      "airports",
+      "as",
+      "t1",
+      "join",
+      "flights",
+      "as",
+      "t2",
+      "on",
+      "t1",
+      ".",
+      "airportcode",
+      "=",
+      "t2",
+      ".",
+      "destairport",
+      "group",
+      "by",
+      "t1",
+      ".",
+      "city",
+      "order",
+      "by",
+      "count",
+      "(",
+      "*",
+      ")",
+      "desc",
+      "limit",
+      "value"
+    ],
+    "question": "Which city has the most frequent destination airport?",
+    "question_toks": [
+      "Which",
+      "city",
+      "has",
+      "the",
+      "most",
+      "frequent",
+      "destination",
+      "airport",
+      "?"
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            1
+          ],
+          [
+            "table_unit",
+            2
+          ]
+        ],
+        "conds": [
+          [
+            false,
+            2,
+            [
+              0,
+              [
+                0,
+                6,
+                false
+              ],
+              null
+            ],
+            [
+              0,
+              13,
+              false
+            ],
+            null
+          ]
+        ]
+      },
+      "select": [
+        false,
+        [
+          [
+            0,
+            [
+              0,
+              [
+                0,
+                5,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [],
+      "groupBy": [
+        [
+          0,
+          5,
+          false
+        ]
+      ],
+      "having": [],
+      "orderBy": [
+        "desc",
+        [
+          [
+            0,
+            [
+              3,
+              0,
+              false
+            ],
+            null
+          ]
+        ]
+      ],
+      "limit": 1,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT T1.City FROM AIRPORTS AS T1 JOIN FLIGHTS AS T2 ON T1.AirportCode  =  T2.SourceAirport GROUP BY T1.City ORDER BY count(*) DESC LIMIT 1",
+    "query_toks": [
+      "SELECT",
+      "T1.City",
+      "FROM",
+      "AIRPORTS",
+      "AS",
+      "T1",
+      "JOIN",
+      "FLIGHTS",
+      "AS",
+      "T2",
+      "ON",
+      "T1.AirportCode",
+      "=",
+      "T2.SourceAirport",
+      "GROUP",
+      "BY",
+      "T1.City",
+      "ORDER",
+      "BY",
+      "count",
+      "(",
+      "*",
+      ")",
+      "DESC",
+      "LIMIT",
+      "1"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "t1",
+      ".",
+      "city",
+      "from",
+      "airports",
+      "as",
+      "t1",
+      "join",
+      "flights",
+      "as",
+      "t2",
+      "on",
+      "t1",
+      ".",
+      "airportcode",
+      "=",
+      "t2",
+      ".",
+      "sourceairport",
+      "group",
+      "by",
+      "t1",
+      ".",
+      "city",
+      "order",
+      "by",
+      "count",
+      "(",
+      "*",
+      ")",
+      "desc",
+      "limit",
+      "value"
+    ],
+    "question": "Which city has most number of departing flights?",
+    "question_toks": [
+      "Which",
+      "city",
+      "has",
+      "most",
+      "number",
+      "of",
+      "departing",
+      "flights",
+      "?"
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            1
+          ],
+          [
+            "table_unit",
+            2
+          ]
+        ],
+        "conds": [
+          [
+            false,
+            2,
+            [
+              0,
+              [
+                0,
+                6,
+                false
+              ],
+              null
+            ],
+            [
+              0,
+              12,
+              false
+            ],
+            null
+          ]
+        ]
+      },
+      "select": [
+        false,
+        [
+          [
+            0,
+            [
+              0,
+              [
+                0,
+                5,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [],
+      "groupBy": [
+        [
+          0,
+          5,
+          false
+        ]
+      ],
+      "having": [],
+      "orderBy": [
+        "desc",
+        [
+          [
+            0,
+            [
+              3,
+              0,
+              false
+            ],
+            null
+          ]
+        ]
+      ],
+      "limit": 1,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT T1.City FROM AIRPORTS AS T1 JOIN FLIGHTS AS T2 ON T1.AirportCode  =  T2.SourceAirport GROUP BY T1.City ORDER BY count(*) DESC LIMIT 1",
+    "query_toks": [
+      "SELECT",
+      "T1.City",
+      "FROM",
+      "AIRPORTS",
+      "AS",
+      "T1",
+      "JOIN",
+      "FLIGHTS",
+      "AS",
+      "T2",
+      "ON",
+      "T1.AirportCode",
+      "=",
+      "T2.SourceAirport",
+      "GROUP",
+      "BY",
+      "T1.City",
+      "ORDER",
+      "BY",
+      "count",
+      "(",
+      "*",
+      ")",
+      "DESC",
+      "LIMIT",
+      "1"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "t1",
+      ".",
+      "city",
+      "from",
+      "airports",
+      "as",
+      "t1",
+      "join",
+      "flights",
+      "as",
+      "t2",
+      "on",
+      "t1",
+      ".",
+      "airportcode",
+      "=",
+      "t2",
+      ".",
+      "sourceairport",
+      "group",
+      "by",
+      "t1",
+      ".",
+      "city",
+      "order",
+      "by",
+      "count",
+      "(",
+      "*",
+      ")",
+      "desc",
+      "limit",
+      "value"
+    ],
+    "question": "Which city is the most frequent source airport?",
+    "question_toks": [
+      "Which",
+      "city",
+      "is",
+      "the",
+      "most",
+      "frequent",
+      "source",
+      "airport",
+      "?"
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            1
+          ],
+          [
+            "table_unit",
+            2
+          ]
+        ],
+        "conds": [
+          [
+            false,
+            2,
+            [
+              0,
+              [
+                0,
+                6,
+                false
+              ],
+              null
+            ],
+            [
+              0,
+              12,
+              false
+            ],
+            null
+          ]
+        ]
+      },
+      "select": [
+        false,
+        [
+          [
+            0,
+            [
+              0,
+              [
+                0,
+                5,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [],
+      "groupBy": [
+        [
+          0,
+          5,
+          false
+        ]
+      ],
+      "having": [],
+      "orderBy": [
+        "desc",
+        [
+          [
+            0,
+            [
+              3,
+              0,
+              false
+            ],
+            null
+          ]
+        ]
+      ],
+      "limit": 1,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT T1.AirportCode FROM AIRPORTS AS T1 JOIN FLIGHTS AS T2 ON T1.AirportCode  =  T2.DestAirport OR T1.AirportCode  =  T2.SourceAirport GROUP BY T1.AirportCode ORDER BY count(*) DESC LIMIT 1",
+    "query_toks": [
+      "SELECT",
+      "T1.AirportCode",
+      "FROM",
+      "AIRPORTS",
+      "AS",
+      "T1",
+      "JOIN",
+      "FLIGHTS",
+      "AS",
+      "T2",
+      "ON",
+      "T1.AirportCode",
+      "=",
+      "T2.DestAirport",
+      "OR",
+      "T1.AirportCode",
+      "=",
+      "T2.SourceAirport",
+      "GROUP",
+      "BY",
+      "T1.AirportCode",
+      "ORDER",
+      "BY",
+      "count",
+      "(",
+      "*",
+      ")",
+      "DESC",
+      "LIMIT",
+      "1"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "t1",
+      ".",
+      "airportcode",
+      "from",
+      "airports",
+      "as",
+      "t1",
+      "join",
+      "flights",
+      "as",
+      "t2",
+      "on",
+      "t1",
+      ".",
+      "airportcode",
+      "=",
+      "t2",
+      ".",
+      "destairport",
+      "or",
+      "t1",
+      ".",
+      "airportcode",
+      "=",
+      "t2",
+      ".",
+      "sourceairport",
+      "group",
+      "by",
+      "t1",
+      ".",
+      "airportcode",
+      "order",
+      "by",
+      "count",
+      "(",
+      "*",
+      ")",
+      "desc",
+      "limit",
+      "value"
+    ],
+    "question": "What is the code of airport that has the highest number of flights?",
+    "question_toks": [
+      "What",
+      "is",
+      "the",
+      "code",
+      "of",
+      "airport",
+      "that",
+      "has",
+      "the",
+      "highest",
+      "number",
+      "of",
+      "flights",
+      "?"
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            1
+          ],
+          [
+            "table_unit",
+            2
+          ]
+        ],
+        "conds": [
+          [
+            false,
+            2,
+            [
+              0,
+              [
+                0,
+                6,
+                false
+              ],
+              null
+            ],
+            [
+              0,
+              13,
+              false
+            ],
+            null
+          ]
+        ]
+      },
+      "select": [
+        false,
+        [
+          [
+            0,
+            [
+              0,
+              [
+                0,
+                6,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [],
+      "groupBy": [
+        [
+          0,
+          6,
+          false
+        ]
+      ],
+      "having": [],
+      "orderBy": [
+        "desc",
+        [
+          [
+            0,
+            [
+              3,
+              0,
+              false
+            ],
+            null
+          ]
+        ]
+      ],
+      "limit": 1,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT T1.AirportCode FROM AIRPORTS AS T1 JOIN FLIGHTS AS T2 ON T1.AirportCode  =  T2.DestAirport OR T1.AirportCode  =  T2.SourceAirport GROUP BY T1.AirportCode ORDER BY count(*) DESC LIMIT 1",
+    "query_toks": [
+      "SELECT",
+      "T1.AirportCode",
+      "FROM",
+      "AIRPORTS",
+      "AS",
+      "T1",
+      "JOIN",
+      "FLIGHTS",
+      "AS",
+      "T2",
+      "ON",
+      "T1.AirportCode",
+      "=",
+      "T2.DestAirport",
+      "OR",
+      "T1.AirportCode",
+      "=",
+      "T2.SourceAirport",
+      "GROUP",
+      "BY",
+      "T1.AirportCode",
+      "ORDER",
+      "BY",
+      "count",
+      "(",
+      "*",
+      ")",
+      "DESC",
+      "LIMIT",
+      "1"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "t1",
+      ".",
+      "airportcode",
+      "from",
+      "airports",
+      "as",
+      "t1",
+      "join",
+      "flights",
+      "as",
+      "t2",
+      "on",
+      "t1",
+      ".",
+      "airportcode",
+      "=",
+      "t2",
+      ".",
+      "destairport",
+      "or",
+      "t1",
+      ".",
+      "airportcode",
+      "=",
+      "t2",
+      ".",
+      "sourceairport",
+      "group",
+      "by",
+      "t1",
+      ".",
+      "airportcode",
+      "order",
+      "by",
+      "count",
+      "(",
+      "*",
+      ")",
+      "desc",
+      "limit",
+      "value"
+    ],
+    "question": "What is the airport code of the airport with the most flights?",
+    "question_toks": [
+      "What",
+      "is",
+      "the",
+      "airport",
+      "code",
+      "of",
+      "the",
+      "airport",
+      "with",
+      "the",
+      "most",
+      "flights",
+      "?"
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            1
+          ],
+          [
+            "table_unit",
+            2
+          ]
+        ],
+        "conds": [
+          [
+            false,
+            2,
+            [
+              0,
+              [
+                0,
+                6,
+                false
+              ],
+              null
+            ],
+            [
+              0,
+              13,
+              false
+            ],
+            null
+          ]
+        ]
+      },
+      "select": [
+        false,
+        [
+          [
+            0,
+            [
+              0,
+              [
+                0,
+                6,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [],
+      "groupBy": [
+        [
+          0,
+          6,
+          false
+        ]
+      ],
+      "having": [],
+      "orderBy": [
+        "desc",
+        [
+          [
+            0,
+            [
+              3,
+              0,
+              false
+            ],
+            null
+          ]
+        ]
+      ],
+      "limit": 1,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT T1.AirportCode FROM AIRPORTS AS T1 JOIN FLIGHTS AS T2 ON T1.AirportCode  =  T2.DestAirport OR T1.AirportCode  =  T2.SourceAirport GROUP BY T1.AirportCode ORDER BY count(*) LIMIT 1",
+    "query_toks": [
+      "SELECT",
+      "T1.AirportCode",
+      "FROM",
+      "AIRPORTS",
+      "AS",
+      "T1",
+      "JOIN",
+      "FLIGHTS",
+      "AS",
+      "T2",
+      "ON",
+      "T1.AirportCode",
+      "=",
+      "T2.DestAirport",
+      "OR",
+      "T1.AirportCode",
+      "=",
+      "T2.SourceAirport",
+      "GROUP",
+      "BY",
+      "T1.AirportCode",
+      "ORDER",
+      "BY",
+      "count",
+      "(",
+      "*",
+      ")",
+      "LIMIT",
+      "1"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "t1",
+      ".",
+      "airportcode",
+      "from",
+      "airports",
+      "as",
+      "t1",
+      "join",
+      "flights",
+      "as",
+      "t2",
+      "on",
+      "t1",
+      ".",
+      "airportcode",
+      "=",
+      "t2",
+      ".",
+      "destairport",
+      "or",
+      "t1",
+      ".",
+      "airportcode",
+      "=",
+      "t2",
+      ".",
+      "sourceairport",
+      "group",
+      "by",
+      "t1",
+      ".",
+      "airportcode",
+      "order",
+      "by",
+      "count",
+      "(",
+      "*",
+      ")",
+      "limit",
+      "value"
+    ],
+    "question": "What is the code of airport that has fewest number of flights?",
+    "question_toks": [
+      "What",
+      "is",
+      "the",
+      "code",
+      "of",
+      "airport",
+      "that",
+      "has",
+      "fewest",
+      "number",
+      "of",
+      "flights",
+      "?"
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            1
+          ],
+          [
+            "table_unit",
+            2
+          ]
+        ],
+        "conds": [
+          [
+            false,
+            2,
+            [
+              0,
+              [
+                0,
+                6,
+                false
+              ],
+              null
+            ],
+            [
+              0,
+              13,
+              false
+            ],
+            null
+          ]
+        ]
+      },
+      "select": [
+        false,
+        [
+          [
+            0,
+            [
+              0,
+              [
+                0,
+                6,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [],
+      "groupBy": [
+        [
+          0,
+          6,
+          false
+        ]
+      ],
+      "having": [],
+      "orderBy": [
+        "asc",
+        [
+          [
+            0,
+            [
+              3,
+              0,
+              false
+            ],
+            null
+          ]
+        ]
+      ],
+      "limit": 1,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT T1.AirportCode FROM AIRPORTS AS T1 JOIN FLIGHTS AS T2 ON T1.AirportCode  =  T2.DestAirport OR T1.AirportCode  =  T2.SourceAirport GROUP BY T1.AirportCode ORDER BY count(*) LIMIT 1",
+    "query_toks": [
+      "SELECT",
+      "T1.AirportCode",
+      "FROM",
+      "AIRPORTS",
+      "AS",
+      "T1",
+      "JOIN",
+      "FLIGHTS",
+      "AS",
+      "T2",
+      "ON",
+      "T1.AirportCode",
+      "=",
+      "T2.DestAirport",
+      "OR",
+      "T1.AirportCode",
+      "=",
+      "T2.SourceAirport",
+      "GROUP",
+      "BY",
+      "T1.AirportCode",
+      "ORDER",
+      "BY",
+      "count",
+      "(",
+      "*",
+      ")",
+      "LIMIT",
+      "1"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "t1",
+      ".",
+      "airportcode",
+      "from",
+      "airports",
+      "as",
+      "t1",
+      "join",
+      "flights",
+      "as",
+      "t2",
+      "on",
+      "t1",
+      ".",
+      "airportcode",
+      "=",
+      "t2",
+      ".",
+      "destairport",
+      "or",
+      "t1",
+      ".",
+      "airportcode",
+      "=",
+      "t2",
+      ".",
+      "sourceairport",
+      "group",
+      "by",
+      "t1",
+      ".",
+      "airportcode",
+      "order",
+      "by",
+      "count",
+      "(",
+      "*",
+      ")",
+      "limit",
+      "value"
+    ],
+    "question": "Give the code of the airport with the least flights.",
+    "question_toks": [
+      "Give",
+      "the",
+      "code",
+      "of",
+      "the",
+      "airport",
+      "with",
+      "the",
+      "least",
+      "flights",
+      "."
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            1
+          ],
+          [
+            "table_unit",
+            2
+          ]
+        ],
+        "conds": [
+          [
+            false,
+            2,
+            [
+              0,
+              [
+                0,
+                6,
+                false
+              ],
+              null
+            ],
+            [
+              0,
+              13,
+              false
+            ],
+            null
+          ]
+        ]
+      },
+      "select": [
+        false,
+        [
+          [
+            0,
+            [
+              0,
+              [
+                0,
+                6,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [],
+      "groupBy": [
+        [
+          0,
+          6,
+          false
+        ]
+      ],
+      "having": [],
+      "orderBy": [
+        "asc",
+        [
+          [
+            0,
+            [
+              3,
+              0,
+              false
+            ],
+            null
+          ]
+        ]
+      ],
+      "limit": 1,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT T1.Airline FROM AIRLINES AS T1 JOIN FLIGHTS AS T2 ON T1.uid  =  T2.Airline GROUP BY T1.Airline ORDER BY count(*) DESC LIMIT 1",
+    "query_toks": [
+      "SELECT",
+      "T1.Airline",
+      "FROM",
+      "AIRLINES",
+      "AS",
+      "T1",
+      "JOIN",
+      "FLIGHTS",
+      "AS",
+      "T2",
+      "ON",
+      "T1.uid",
+      "=",
+      "T2.Airline",
+      "GROUP",
+      "BY",
+      "T1.Airline",
+      "ORDER",
+      "BY",
+      "count",
+      "(",
+      "*",
+      ")",
+      "DESC",
+      "LIMIT",
+      "1"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "t1",
+      ".",
+      "airline",
+      "from",
+      "airlines",
+      "as",
+      "t1",
+      "join",
+      "flights",
+      "as",
+      "t2",
+      "on",
+      "t1",
+      ".",
+      "uid",
+      "=",
+      "t2",
+      ".",
+      "airline",
+      "group",
+      "by",
+      "t1",
+      ".",
+      "airline",
+      "order",
+      "by",
+      "count",
+      "(",
+      "*",
+      ")",
+      "desc",
+      "limit",
+      "value"
+    ],
+    "question": "Which airline has most number of flights?",
+    "question_toks": [
+      "Which",
+      "airline",
+      "has",
+      "most",
+      "number",
+      "of",
+      "flights",
+      "?"
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            0
+          ],
+          [
+            "table_unit",
+            2
+          ]
+        ],
+        "conds": [
+          [
+            false,
+            2,
+            [
+              0,
+              [
+                0,
+                1,
+                false
+              ],
+              null
+            ],
+            [
+              0,
+              10,
+              false
+            ],
+            null
+          ]
+        ]
+      },
+      "select": [
+        false,
+        [
+          [
+            0,
+            [
+              0,
+              [
+                0,
+                2,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [],
+      "groupBy": [
+        [
+          0,
+          2,
+          false
+        ]
+      ],
+      "having": [],
+      "orderBy": [
+        "desc",
+        [
+          [
+            0,
+            [
+              3,
+              0,
+              false
+            ],
+            null
+          ]
+        ]
+      ],
+      "limit": 1,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT T1.Airline FROM AIRLINES AS T1 JOIN FLIGHTS AS T2 ON T1.uid  =  T2.Airline GROUP BY T1.Airline ORDER BY count(*) DESC LIMIT 1",
+    "query_toks": [
+      "SELECT",
+      "T1.Airline",
+      "FROM",
+      "AIRLINES",
+      "AS",
+      "T1",
+      "JOIN",
+      "FLIGHTS",
+      "AS",
+      "T2",
+      "ON",
+      "T1.uid",
+      "=",
+      "T2.Airline",
+      "GROUP",
+      "BY",
+      "T1.Airline",
+      "ORDER",
+      "BY",
+      "count",
+      "(",
+      "*",
+      ")",
+      "DESC",
+      "LIMIT",
+      "1"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "t1",
+      ".",
+      "airline",
+      "from",
+      "airlines",
+      "as",
+      "t1",
+      "join",
+      "flights",
+      "as",
+      "t2",
+      "on",
+      "t1",
+      ".",
+      "uid",
+      "=",
+      "t2",
+      ".",
+      "airline",
+      "group",
+      "by",
+      "t1",
+      ".",
+      "airline",
+      "order",
+      "by",
+      "count",
+      "(",
+      "*",
+      ")",
+      "desc",
+      "limit",
+      "value"
+    ],
+    "question": "What airline serves the most flights?",
+    "question_toks": [
+      "What",
+      "airline",
+      "serves",
+      "the",
+      "most",
+      "flights",
+      "?"
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            0
+          ],
+          [
+            "table_unit",
+            2
+          ]
+        ],
+        "conds": [
+          [
+            false,
+            2,
+            [
+              0,
+              [
+                0,
+                1,
+                false
+              ],
+              null
+            ],
+            [
+              0,
+              10,
+              false
+            ],
+            null
+          ]
+        ]
+      },
+      "select": [
+        false,
+        [
+          [
+            0,
+            [
+              0,
+              [
+                0,
+                2,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [],
+      "groupBy": [
+        [
+          0,
+          2,
+          false
+        ]
+      ],
+      "having": [],
+      "orderBy": [
+        "desc",
+        [
+          [
+            0,
+            [
+              3,
+              0,
+              false
+            ],
+            null
+          ]
+        ]
+      ],
+      "limit": 1,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT T1.Abbreviation ,  T1.Country FROM AIRLINES AS T1 JOIN FLIGHTS AS T2 ON T1.uid  =  T2.Airline GROUP BY T1.Airline ORDER BY count(*) LIMIT 1",
+    "query_toks": [
+      "SELECT",
+      "T1.Abbreviation",
+      ",",
+      "T1.Country",
+      "FROM",
+      "AIRLINES",
+      "AS",
+      "T1",
+      "JOIN",
+      "FLIGHTS",
+      "AS",
+      "T2",
+      "ON",
+      "T1.uid",
+      "=",
+      "T2.Airline",
+      "GROUP",
+      "BY",
+      "T1.Airline",
+      "ORDER",
+      "BY",
+      "count",
+      "(",
+      "*",
+      ")",
+      "LIMIT",
+      "1"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "t1",
+      ".",
+      "abbreviation",
+      ",",
+      "t1",
+      ".",
+      "country",
+      "from",
+      "airlines",
+      "as",
+      "t1",
+      "join",
+      "flights",
+      "as",
+      "t2",
+      "on",
+      "t1",
+      ".",
+      "uid",
+      "=",
+      "t2",
+      ".",
+      "airline",
+      "group",
+      "by",
+      "t1",
+      ".",
+      "airline",
+      "order",
+      "by",
+      "count",
+      "(",
+      "*",
+      ")",
+      "limit",
+      "value"
+    ],
+    "question": "Find the abbreviation and country of the airline that has fewest number of flights?",
+    "question_toks": [
+      "Find",
+      "the",
+      "abbreviation",
+      "and",
+      "country",
+      "of",
+      "the",
+      "airline",
+      "that",
+      "has",
+      "fewest",
+      "number",
+      "of",
+      "flights",
+      "?"
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            0
+          ],
+          [
+            "table_unit",
+            2
+          ]
+        ],
+        "conds": [
+          [
+            false,
+            2,
+            [
+              0,
+              [
+                0,
+                1,
+                false
+              ],
+              null
+            ],
+            [
+              0,
+              10,
+              false
+            ],
+            null
+          ]
+        ]
+      },
+      "select": [
+        false,
+        [
+          [
+            0,
+            [
+              0,
+              [
+                0,
+                3,
+                false
+              ],
+              null
+            ]
+          ],
+          [
+            0,
+            [
+              0,
+              [
+                0,
+                4,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [],
+      "groupBy": [
+        [
+          0,
+          2,
+          false
+        ]
+      ],
+      "having": [],
+      "orderBy": [
+        "asc",
+        [
+          [
+            0,
+            [
+              3,
+              0,
+              false
+            ],
+            null
+          ]
+        ]
+      ],
+      "limit": 1,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT T1.Abbreviation ,  T1.Country FROM AIRLINES AS T1 JOIN FLIGHTS AS T2 ON T1.uid  =  T2.Airline GROUP BY T1.Airline ORDER BY count(*) LIMIT 1",
+    "query_toks": [
+      "SELECT",
+      "T1.Abbreviation",
+      ",",
+      "T1.Country",
+      "FROM",
+      "AIRLINES",
+      "AS",
+      "T1",
+      "JOIN",
+      "FLIGHTS",
+      "AS",
+      "T2",
+      "ON",
+      "T1.uid",
+      "=",
+      "T2.Airline",
+      "GROUP",
+      "BY",
+      "T1.Airline",
+      "ORDER",
+      "BY",
+      "count",
+      "(",
+      "*",
+      ")",
+      "LIMIT",
+      "1"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "t1",
+      ".",
+      "abbreviation",
+      ",",
+      "t1",
+      ".",
+      "country",
+      "from",
+      "airlines",
+      "as",
+      "t1",
+      "join",
+      "flights",
+      "as",
+      "t2",
+      "on",
+      "t1",
+      ".",
+      "uid",
+      "=",
+      "t2",
+      ".",
+      "airline",
+      "group",
+      "by",
+      "t1",
+      ".",
+      "airline",
+      "order",
+      "by",
+      "count",
+      "(",
+      "*",
+      ")",
+      "limit",
+      "value"
+    ],
+    "question": "What is the abbreviation of the airilne has the fewest flights and what country is it in?",
+    "question_toks": [
+      "What",
+      "is",
+      "the",
+      "abbreviation",
+      "of",
+      "the",
+      "airilne",
+      "has",
+      "the",
+      "fewest",
+      "flights",
+      "and",
+      "what",
+      "country",
+      "is",
+      "it",
+      "in",
+      "?"
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            0
+          ],
+          [
+            "table_unit",
+            2
+          ]
+        ],
+        "conds": [
+          [
+            false,
+            2,
+            [
+              0,
+              [
+                0,
+                1,
+                false
+              ],
+              null
+            ],
+            [
+              0,
+              10,
+              false
+            ],
+            null
+          ]
+        ]
+      },
+      "select": [
+        false,
+        [
+          [
+            0,
+            [
+              0,
+              [
+                0,
+                3,
+                false
+              ],
+              null
+            ]
+          ],
+          [
+            0,
+            [
+              0,
+              [
+                0,
+                4,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [],
+      "groupBy": [
+        [
+          0,
+          2,
+          false
+        ]
+      ],
+      "having": [],
+      "orderBy": [
+        "asc",
+        [
+          [
+            0,
+            [
+              3,
+              0,
+              false
+            ],
+            null
+          ]
+        ]
+      ],
+      "limit": 1,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT T1.Airline FROM AIRLINES AS T1 JOIN FLIGHTS AS T2 ON T1.uid  =  T2.Airline WHERE T2.SourceAirport  =  \"AHD\"",
+    "query_toks": [
+      "SELECT",
+      "T1.Airline",
+      "FROM",
+      "AIRLINES",
+      "AS",
+      "T1",
+      "JOIN",
+      "FLIGHTS",
+      "AS",
+      "T2",
+      "ON",
+      "T1.uid",
+      "=",
+      "T2.Airline",
+      "WHERE",
+      "T2.SourceAirport",
+      "=",
+      "``",
+      "AHD",
+      "''"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "t1",
+      ".",
+      "airline",
+      "from",
+      "airlines",
+      "as",
+      "t1",
+      "join",
+      "flights",
+      "as",
+      "t2",
+      "on",
+      "t1",
+      ".",
+      "uid",
+      "=",
+      "t2",
+      ".",
+      "airline",
+      "where",
+      "t2",
+      ".",
+      "sourceairport",
+      "=",
+      "value"
+    ],
+    "question": "What are airlines that have some flight departing from airport 'AHD'?",
+    "question_toks": [
+      "What",
+      "are",
+      "airlines",
+      "that",
+      "have",
+      "some",
+      "flight",
+      "departing",
+      "from",
+      "airport",
+      "'AHD",
+      "'",
+      "?"
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            0
+          ],
+          [
+            "table_unit",
+            2
+          ]
+        ],
+        "conds": [
+          [
+            false,
+            2,
+            [
+              0,
+              [
+                0,
+                1,
+                false
+              ],
+              null
+            ],
+            [
+              0,
+              10,
+              false
+            ],
+            null
+          ]
+        ]
+      },
+      "select": [
+        false,
+        [
+          [
+            0,
+            [
+              0,
+              [
+                0,
+                2,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [
+        [
+          false,
+          2,
+          [
+            0,
+            [
+              0,
+              12,
+              false
+            ],
+            null
+          ],
+          "\"AHD\"",
+          null
+        ]
+      ],
+      "groupBy": [],
+      "having": [],
+      "orderBy": [],
+      "limit": null,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT T1.Airline FROM AIRLINES AS T1 JOIN FLIGHTS AS T2 ON T1.uid  =  T2.Airline WHERE T2.SourceAirport  =  \"AHD\"",
+    "query_toks": [
+      "SELECT",
+      "T1.Airline",
+      "FROM",
+      "AIRLINES",
+      "AS",
+      "T1",
+      "JOIN",
+      "FLIGHTS",
+      "AS",
+      "T2",
+      "ON",
+      "T1.uid",
+      "=",
+      "T2.Airline",
+      "WHERE",
+      "T2.SourceAirport",
+      "=",
+      "``",
+      "AHD",
+      "''"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "t1",
+      ".",
+      "airline",
+      "from",
+      "airlines",
+      "as",
+      "t1",
+      "join",
+      "flights",
+      "as",
+      "t2",
+      "on",
+      "t1",
+      ".",
+      "uid",
+      "=",
+      "t2",
+      ".",
+      "airline",
+      "where",
+      "t2",
+      ".",
+      "sourceairport",
+      "=",
+      "value"
+    ],
+    "question": "Which airlines have a flight with source airport AHD?",
+    "question_toks": [
+      "Which",
+      "airlines",
+      "have",
+      "a",
+      "flight",
+      "with",
+      "source",
+      "airport",
+      "AHD",
+      "?"
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            0
+          ],
+          [
+            "table_unit",
+            2
+          ]
+        ],
+        "conds": [
+          [
+            false,
+            2,
+            [
+              0,
+              [
+                0,
+                1,
+                false
+              ],
+              null
+            ],
+            [
+              0,
+              10,
+              false
+            ],
+            null
+          ]
+        ]
+      },
+      "select": [
+        false,
+        [
+          [
+            0,
+            [
+              0,
+              [
+                0,
+                2,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [
+        [
+          false,
+          2,
+          [
+            0,
+            [
+              0,
+              12,
+              false
+            ],
+            null
+          ],
+          "\"AHD\"",
+          null
+        ]
+      ],
+      "groupBy": [],
+      "having": [],
+      "orderBy": [],
+      "limit": null,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT T1.Airline FROM AIRLINES AS T1 JOIN FLIGHTS AS T2 ON T1.uid  =  T2.Airline WHERE T2.DestAirport  =  \"AHD\"",
+    "query_toks": [
+      "SELECT",
+      "T1.Airline",
+      "FROM",
+      "AIRLINES",
+      "AS",
+      "T1",
+      "JOIN",
+      "FLIGHTS",
+      "AS",
+      "T2",
+      "ON",
+      "T1.uid",
+      "=",
+      "T2.Airline",
+      "WHERE",
+      "T2.DestAirport",
+      "=",
+      "``",
+      "AHD",
+      "''"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "t1",
+      ".",
+      "airline",
+      "from",
+      "airlines",
+      "as",
+      "t1",
+      "join",
+      "flights",
+      "as",
+      "t2",
+      "on",
+      "t1",
+      ".",
+      "uid",
+      "=",
+      "t2",
+      ".",
+      "airline",
+      "where",
+      "t2",
+      ".",
+      "destairport",
+      "=",
+      "value"
+    ],
+    "question": "What are airlines that have flights arriving at airport 'AHD'?",
+    "question_toks": [
+      "What",
+      "are",
+      "airlines",
+      "that",
+      "have",
+      "flights",
+      "arriving",
+      "at",
+      "airport",
+      "'AHD",
+      "'",
+      "?"
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            0
+          ],
+          [
+            "table_unit",
+            2
+          ]
+        ],
+        "conds": [
+          [
+            false,
+            2,
+            [
+              0,
+              [
+                0,
+                1,
+                false
+              ],
+              null
+            ],
+            [
+              0,
+              10,
+              false
+            ],
+            null
+          ]
+        ]
+      },
+      "select": [
+        false,
+        [
+          [
+            0,
+            [
+              0,
+              [
+                0,
+                2,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [
+        [
+          false,
+          2,
+          [
+            0,
+            [
+              0,
+              13,
+              false
+            ],
+            null
+          ],
+          "\"AHD\"",
+          null
+        ]
+      ],
+      "groupBy": [],
+      "having": [],
+      "orderBy": [],
+      "limit": null,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT T1.Airline FROM AIRLINES AS T1 JOIN FLIGHTS AS T2 ON T1.uid  =  T2.Airline WHERE T2.DestAirport  =  \"AHD\"",
+    "query_toks": [
+      "SELECT",
+      "T1.Airline",
+      "FROM",
+      "AIRLINES",
+      "AS",
+      "T1",
+      "JOIN",
+      "FLIGHTS",
+      "AS",
+      "T2",
+      "ON",
+      "T1.uid",
+      "=",
+      "T2.Airline",
+      "WHERE",
+      "T2.DestAirport",
+      "=",
+      "``",
+      "AHD",
+      "''"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "t1",
+      ".",
+      "airline",
+      "from",
+      "airlines",
+      "as",
+      "t1",
+      "join",
+      "flights",
+      "as",
+      "t2",
+      "on",
+      "t1",
+      ".",
+      "uid",
+      "=",
+      "t2",
+      ".",
+      "airline",
+      "where",
+      "t2",
+      ".",
+      "destairport",
+      "=",
+      "value"
+    ],
+    "question": "Which airlines have a flight with destination airport AHD?",
+    "question_toks": [
+      "Which",
+      "airlines",
+      "have",
+      "a",
+      "flight",
+      "with",
+      "destination",
+      "airport",
+      "AHD",
+      "?"
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            0
+          ],
+          [
+            "table_unit",
+            2
+          ]
+        ],
+        "conds": [
+          [
+            false,
+            2,
+            [
+              0,
+              [
+                0,
+                1,
+                false
+              ],
+              null
+            ],
+            [
+              0,
+              10,
+              false
+            ],
+            null
+          ]
+        ]
+      },
+      "select": [
+        false,
+        [
+          [
+            0,
+            [
+              0,
+              [
+                0,
+                2,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [
+        [
+          false,
+          2,
+          [
+            0,
+            [
+              0,
+              13,
+              false
+            ],
+            null
+          ],
+          "\"AHD\"",
+          null
+        ]
+      ],
+      "groupBy": [],
+      "having": [],
+      "orderBy": [],
+      "limit": null,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT T1.Airline FROM AIRLINES AS T1 JOIN FLIGHTS AS T2 ON T1.uid  =  T2.Airline WHERE T2.SourceAirport  =  \"APG\" INTERSECT SELECT T1.Airline FROM AIRLINES AS T1 JOIN FLIGHTS AS T2 ON T1.uid  =  T2.Airline WHERE T2.SourceAirport  =  \"CVO\"",
+    "query_toks": [
+      "SELECT",
+      "T1.Airline",
+      "FROM",
+      "AIRLINES",
+      "AS",
+      "T1",
+      "JOIN",
+      "FLIGHTS",
+      "AS",
+      "T2",
+      "ON",
+      "T1.uid",
+      "=",
+      "T2.Airline",
+      "WHERE",
+      "T2.SourceAirport",
+      "=",
+      "``",
+      "APG",
+      "''",
+      "INTERSECT",
+      "SELECT",
+      "T1.Airline",
+      "FROM",
+      "AIRLINES",
+      "AS",
+      "T1",
+      "JOIN",
+      "FLIGHTS",
+      "AS",
+      "T2",
+      "ON",
+      "T1.uid",
+      "=",
+      "T2.Airline",
+      "WHERE",
+      "T2.SourceAirport",
+      "=",
+      "``",
+      "CVO",
+      "''"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "t1",
+      ".",
+      "airline",
+      "from",
+      "airlines",
+      "as",
+      "t1",
+      "join",
+      "flights",
+      "as",
+      "t2",
+      "on",
+      "t1",
+      ".",
+      "uid",
+      "=",
+      "t2",
+      ".",
+      "airline",
+      "where",
+      "t2",
+      ".",
+      "sourceairport",
+      "=",
+      "value",
+      "intersect",
+      "select",
+      "t1",
+      ".",
+      "airline",
+      "from",
+      "airlines",
+      "as",
+      "t1",
+      "join",
+      "flights",
+      "as",
+      "t2",
+      "on",
+      "t1",
+      ".",
+      "uid",
+      "=",
+      "t2",
+      ".",
+      "airline",
+      "where",
+      "t2",
+      ".",
+      "sourceairport",
+      "=",
+      "value"
+    ],
+    "question": "Find all airlines that have flights from both airports 'APG' and 'CVO'.",
+    "question_toks": [
+      "Find",
+      "all",
+      "airlines",
+      "that",
+      "have",
+      "flights",
+      "from",
+      "both",
+      "airports",
+      "'APG",
+      "'",
+      "and",
+      "'CVO",
+      "'",
+      "."
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            0
+          ],
+          [
+            "table_unit",
+            2
+          ]
+        ],
+        "conds": [
+          [
+            false,
+            2,
+            [
+              0,
+              [
+                0,
+                1,
+                false
+              ],
+              null
+            ],
+            [
+              0,
+              10,
+              false
+            ],
+            null
+          ]
+        ]
+      },
+      "select": [
+        false,
+        [
+          [
+            0,
+            [
+              0,
+              [
+                0,
+                2,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [
+        [
+          false,
+          2,
+          [
+            0,
+            [
+              0,
+              12,
+              false
+            ],
+            null
+          ],
+          "\"APG\"",
+          null
+        ]
+      ],
+      "groupBy": [],
+      "having": [],
+      "orderBy": [],
+      "limit": null,
+      "intersect": {
+        "from": {
+          "table_units": [
+            [
+              "table_unit",
+              0
+            ],
+            [
+              "table_unit",
+              2
+            ]
+          ],
+          "conds": [
+            [
+              false,
+              2,
+              [
+                0,
+                [
+                  0,
+                  1,
+                  false
+                ],
+                null
+              ],
+              [
+                0,
+                10,
+                false
+              ],
+              null
+            ]
+          ]
+        },
+        "select": [
+          false,
+          [
+            [
+              0,
+              [
+                0,
+                [
+                  0,
+                  2,
+                  false
+                ],
+                null
+              ]
+            ]
+          ]
+        ],
+        "where": [
+          [
+            false,
+            2,
+            [
+              0,
+              [
+                0,
+                12,
+                false
+              ],
+              null
+            ],
+            "\"CVO\"",
+            null
+          ]
+        ],
+        "groupBy": [],
+        "having": [],
+        "orderBy": [],
+        "limit": null,
+        "intersect": null,
+        "union": null,
+        "except": null
+      },
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT T1.Airline FROM AIRLINES AS T1 JOIN FLIGHTS AS T2 ON T1.uid  =  T2.Airline WHERE T2.SourceAirport  =  \"APG\" INTERSECT SELECT T1.Airline FROM AIRLINES AS T1 JOIN FLIGHTS AS T2 ON T1.uid  =  T2.Airline WHERE T2.SourceAirport  =  \"CVO\"",
+    "query_toks": [
+      "SELECT",
+      "T1.Airline",
+      "FROM",
+      "AIRLINES",
+      "AS",
+      "T1",
+      "JOIN",
+      "FLIGHTS",
+      "AS",
+      "T2",
+      "ON",
+      "T1.uid",
+      "=",
+      "T2.Airline",
+      "WHERE",
+      "T2.SourceAirport",
+      "=",
+      "``",
+      "APG",
+      "''",
+      "INTERSECT",
+      "SELECT",
+      "T1.Airline",
+      "FROM",
+      "AIRLINES",
+      "AS",
+      "T1",
+      "JOIN",
+      "FLIGHTS",
+      "AS",
+      "T2",
+      "ON",
+      "T1.uid",
+      "=",
+      "T2.Airline",
+      "WHERE",
+      "T2.SourceAirport",
+      "=",
+      "``",
+      "CVO",
+      "''"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "t1",
+      ".",
+      "airline",
+      "from",
+      "airlines",
+      "as",
+      "t1",
+      "join",
+      "flights",
+      "as",
+      "t2",
+      "on",
+      "t1",
+      ".",
+      "uid",
+      "=",
+      "t2",
+      ".",
+      "airline",
+      "where",
+      "t2",
+      ".",
+      "sourceairport",
+      "=",
+      "value",
+      "intersect",
+      "select",
+      "t1",
+      ".",
+      "airline",
+      "from",
+      "airlines",
+      "as",
+      "t1",
+      "join",
+      "flights",
+      "as",
+      "t2",
+      "on",
+      "t1",
+      ".",
+      "uid",
+      "=",
+      "t2",
+      ".",
+      "airline",
+      "where",
+      "t2",
+      ".",
+      "sourceairport",
+      "=",
+      "value"
+    ],
+    "question": "Which airlines have departing flights from both APG and CVO airports?",
+    "question_toks": [
+      "Which",
+      "airlines",
+      "have",
+      "departing",
+      "flights",
+      "from",
+      "both",
+      "APG",
+      "and",
+      "CVO",
+      "airports",
+      "?"
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            0
+          ],
+          [
+            "table_unit",
+            2
+          ]
+        ],
+        "conds": [
+          [
+            false,
+            2,
+            [
+              0,
+              [
+                0,
+                1,
+                false
+              ],
+              null
+            ],
+            [
+              0,
+              10,
+              false
+            ],
+            null
+          ]
+        ]
+      },
+      "select": [
+        false,
+        [
+          [
+            0,
+            [
+              0,
+              [
+                0,
+                2,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [
+        [
+          false,
+          2,
+          [
+            0,
+            [
+              0,
+              12,
+              false
+            ],
+            null
+          ],
+          "\"APG\"",
+          null
+        ]
+      ],
+      "groupBy": [],
+      "having": [],
+      "orderBy": [],
+      "limit": null,
+      "intersect": {
+        "from": {
+          "table_units": [
+            [
+              "table_unit",
+              0
+            ],
+            [
+              "table_unit",
+              2
+            ]
+          ],
+          "conds": [
+            [
+              false,
+              2,
+              [
+                0,
+                [
+                  0,
+                  1,
+                  false
+                ],
+                null
+              ],
+              [
+                0,
+                10,
+                false
+              ],
+              null
+            ]
+          ]
+        },
+        "select": [
+          false,
+          [
+            [
+              0,
+              [
+                0,
+                [
+                  0,
+                  2,
+                  false
+                ],
+                null
+              ]
+            ]
+          ]
+        ],
+        "where": [
+          [
+            false,
+            2,
+            [
+              0,
+              [
+                0,
+                12,
+                false
+              ],
+              null
+            ],
+            "\"CVO\"",
+            null
+          ]
+        ],
+        "groupBy": [],
+        "having": [],
+        "orderBy": [],
+        "limit": null,
+        "intersect": null,
+        "union": null,
+        "except": null
+      },
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT T1.Airline FROM AIRLINES AS T1 JOIN FLIGHTS AS T2 ON T1.uid  =  T2.Airline WHERE T2.SourceAirport  =  \"CVO\" EXCEPT SELECT T1.Airline FROM AIRLINES AS T1 JOIN FLIGHTS AS T2 ON T1.uid  =  T2.Airline WHERE T2.SourceAirport  =  \"APG\"",
+    "query_toks": [
+      "SELECT",
+      "T1.Airline",
+      "FROM",
+      "AIRLINES",
+      "AS",
+      "T1",
+      "JOIN",
+      "FLIGHTS",
+      "AS",
+      "T2",
+      "ON",
+      "T1.uid",
+      "=",
+      "T2.Airline",
+      "WHERE",
+      "T2.SourceAirport",
+      "=",
+      "``",
+      "CVO",
+      "''",
+      "EXCEPT",
+      "SELECT",
+      "T1.Airline",
+      "FROM",
+      "AIRLINES",
+      "AS",
+      "T1",
+      "JOIN",
+      "FLIGHTS",
+      "AS",
+      "T2",
+      "ON",
+      "T1.uid",
+      "=",
+      "T2.Airline",
+      "WHERE",
+      "T2.SourceAirport",
+      "=",
+      "``",
+      "APG",
+      "''"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "t1",
+      ".",
+      "airline",
+      "from",
+      "airlines",
+      "as",
+      "t1",
+      "join",
+      "flights",
+      "as",
+      "t2",
+      "on",
+      "t1",
+      ".",
+      "uid",
+      "=",
+      "t2",
+      ".",
+      "airline",
+      "where",
+      "t2",
+      ".",
+      "sourceairport",
+      "=",
+      "value",
+      "except",
+      "select",
+      "t1",
+      ".",
+      "airline",
+      "from",
+      "airlines",
+      "as",
+      "t1",
+      "join",
+      "flights",
+      "as",
+      "t2",
+      "on",
+      "t1",
+      ".",
+      "uid",
+      "=",
+      "t2",
+      ".",
+      "airline",
+      "where",
+      "t2",
+      ".",
+      "sourceairport",
+      "=",
+      "value"
+    ],
+    "question": "Find all airlines that have flights from airport 'CVO' but not from 'APG'.",
+    "question_toks": [
+      "Find",
+      "all",
+      "airlines",
+      "that",
+      "have",
+      "flights",
+      "from",
+      "airport",
+      "'CVO",
+      "'",
+      "but",
+      "not",
+      "from",
+      "'APG",
+      "'",
+      "."
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            0
+          ],
+          [
+            "table_unit",
+            2
+          ]
+        ],
+        "conds": [
+          [
+            false,
+            2,
+            [
+              0,
+              [
+                0,
+                1,
+                false
+              ],
+              null
+            ],
+            [
+              0,
+              10,
+              false
+            ],
+            null
+          ]
+        ]
+      },
+      "select": [
+        false,
+        [
+          [
+            0,
+            [
+              0,
+              [
+                0,
+                2,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [
+        [
+          false,
+          2,
+          [
+            0,
+            [
+              0,
+              12,
+              false
+            ],
+            null
+          ],
+          "\"CVO\"",
+          null
+        ]
+      ],
+      "groupBy": [],
+      "having": [],
+      "orderBy": [],
+      "limit": null,
+      "intersect": null,
+      "union": null,
+      "except": {
+        "from": {
+          "table_units": [
+            [
+              "table_unit",
+              0
+            ],
+            [
+              "table_unit",
+              2
+            ]
+          ],
+          "conds": [
+            [
+              false,
+              2,
+              [
+                0,
+                [
+                  0,
+                  1,
+                  false
+                ],
+                null
+              ],
+              [
+                0,
+                10,
+                false
+              ],
+              null
+            ]
+          ]
+        },
+        "select": [
+          false,
+          [
+            [
+              0,
+              [
+                0,
+                [
+                  0,
+                  2,
+                  false
+                ],
+                null
+              ]
+            ]
+          ]
+        ],
+        "where": [
+          [
+            false,
+            2,
+            [
+              0,
+              [
+                0,
+                12,
+                false
+              ],
+              null
+            ],
+            "\"APG\"",
+            null
+          ]
+        ],
+        "groupBy": [],
+        "having": [],
+        "orderBy": [],
+        "limit": null,
+        "intersect": null,
+        "union": null,
+        "except": null
+      }
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT T1.Airline FROM AIRLINES AS T1 JOIN FLIGHTS AS T2 ON T1.uid  =  T2.Airline WHERE T2.SourceAirport  =  \"CVO\" EXCEPT SELECT T1.Airline FROM AIRLINES AS T1 JOIN FLIGHTS AS T2 ON T1.uid  =  T2.Airline WHERE T2.SourceAirport  =  \"APG\"",
+    "query_toks": [
+      "SELECT",
+      "T1.Airline",
+      "FROM",
+      "AIRLINES",
+      "AS",
+      "T1",
+      "JOIN",
+      "FLIGHTS",
+      "AS",
+      "T2",
+      "ON",
+      "T1.uid",
+      "=",
+      "T2.Airline",
+      "WHERE",
+      "T2.SourceAirport",
+      "=",
+      "``",
+      "CVO",
+      "''",
+      "EXCEPT",
+      "SELECT",
+      "T1.Airline",
+      "FROM",
+      "AIRLINES",
+      "AS",
+      "T1",
+      "JOIN",
+      "FLIGHTS",
+      "AS",
+      "T2",
+      "ON",
+      "T1.uid",
+      "=",
+      "T2.Airline",
+      "WHERE",
+      "T2.SourceAirport",
+      "=",
+      "``",
+      "APG",
+      "''"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "t1",
+      ".",
+      "airline",
+      "from",
+      "airlines",
+      "as",
+      "t1",
+      "join",
+      "flights",
+      "as",
+      "t2",
+      "on",
+      "t1",
+      ".",
+      "uid",
+      "=",
+      "t2",
+      ".",
+      "airline",
+      "where",
+      "t2",
+      ".",
+      "sourceairport",
+      "=",
+      "value",
+      "except",
+      "select",
+      "t1",
+      ".",
+      "airline",
+      "from",
+      "airlines",
+      "as",
+      "t1",
+      "join",
+      "flights",
+      "as",
+      "t2",
+      "on",
+      "t1",
+      ".",
+      "uid",
+      "=",
+      "t2",
+      ".",
+      "airline",
+      "where",
+      "t2",
+      ".",
+      "sourceairport",
+      "=",
+      "value"
+    ],
+    "question": "Which airlines have departures from CVO but not from APG airports?",
+    "question_toks": [
+      "Which",
+      "airlines",
+      "have",
+      "departures",
+      "from",
+      "CVO",
+      "but",
+      "not",
+      "from",
+      "APG",
+      "airports",
+      "?"
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            0
+          ],
+          [
+            "table_unit",
+            2
+          ]
+        ],
+        "conds": [
+          [
+            false,
+            2,
+            [
+              0,
+              [
+                0,
+                1,
+                false
+              ],
+              null
+            ],
+            [
+              0,
+              10,
+              false
+            ],
+            null
+          ]
+        ]
+      },
+      "select": [
+        false,
+        [
+          [
+            0,
+            [
+              0,
+              [
+                0,
+                2,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [
+        [
+          false,
+          2,
+          [
+            0,
+            [
+              0,
+              12,
+              false
+            ],
+            null
+          ],
+          "\"CVO\"",
+          null
+        ]
+      ],
+      "groupBy": [],
+      "having": [],
+      "orderBy": [],
+      "limit": null,
+      "intersect": null,
+      "union": null,
+      "except": {
+        "from": {
+          "table_units": [
+            [
+              "table_unit",
+              0
+            ],
+            [
+              "table_unit",
+              2
+            ]
+          ],
+          "conds": [
+            [
+              false,
+              2,
+              [
+                0,
+                [
+                  0,
+                  1,
+                  false
+                ],
+                null
+              ],
+              [
+                0,
+                10,
+                false
+              ],
+              null
+            ]
+          ]
+        },
+        "select": [
+          false,
+          [
+            [
+              0,
+              [
+                0,
+                [
+                  0,
+                  2,
+                  false
+                ],
+                null
+              ]
+            ]
+          ]
+        ],
+        "where": [
+          [
+            false,
+            2,
+            [
+              0,
+              [
+                0,
+                12,
+                false
+              ],
+              null
+            ],
+            "\"APG\"",
+            null
+          ]
+        ],
+        "groupBy": [],
+        "having": [],
+        "orderBy": [],
+        "limit": null,
+        "intersect": null,
+        "union": null,
+        "except": null
+      }
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT T1.Airline FROM AIRLINES AS T1 JOIN FLIGHTS AS T2 ON T1.uid  =  T2.Airline GROUP BY T1.Airline HAVING count(*)  >  10",
+    "query_toks": [
+      "SELECT",
+      "T1.Airline",
+      "FROM",
+      "AIRLINES",
+      "AS",
+      "T1",
+      "JOIN",
+      "FLIGHTS",
+      "AS",
+      "T2",
+      "ON",
+      "T1.uid",
+      "=",
+      "T2.Airline",
+      "GROUP",
+      "BY",
+      "T1.Airline",
+      "HAVING",
+      "count",
+      "(",
+      "*",
+      ")",
+      ">",
+      "10"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "t1",
+      ".",
+      "airline",
+      "from",
+      "airlines",
+      "as",
+      "t1",
+      "join",
+      "flights",
+      "as",
+      "t2",
+      "on",
+      "t1",
+      ".",
+      "uid",
+      "=",
+      "t2",
+      ".",
+      "airline",
+      "group",
+      "by",
+      "t1",
+      ".",
+      "airline",
+      "having",
+      "count",
+      "(",
+      "*",
+      ")",
+      ">",
+      "value"
+    ],
+    "question": "Find all airlines that have at least 10 flights.",
+    "question_toks": [
+      "Find",
+      "all",
+      "airlines",
+      "that",
+      "have",
+      "at",
+      "least",
+      "10",
+      "flights",
+      "."
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            0
+          ],
+          [
+            "table_unit",
+            2
+          ]
+        ],
+        "conds": [
+          [
+            false,
+            2,
+            [
+              0,
+              [
+                0,
+                1,
+                false
+              ],
+              null
+            ],
+            [
+              0,
+              10,
+              false
+            ],
+            null
+          ]
+        ]
+      },
+      "select": [
+        false,
+        [
+          [
+            0,
+            [
+              0,
+              [
+                0,
+                2,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [],
+      "groupBy": [
+        [
+          0,
+          2,
+          false
+        ]
+      ],
+      "having": [
+        [
+          false,
+          3,
+          [
+            0,
+            [
+              3,
+              0,
+              false
+            ],
+            null
+          ],
+          10.0,
+          null
+        ]
+      ],
+      "orderBy": [],
+      "limit": null,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT T1.Airline FROM AIRLINES AS T1 JOIN FLIGHTS AS T2 ON T1.uid  =  T2.Airline GROUP BY T1.Airline HAVING count(*)  >  10",
+    "query_toks": [
+      "SELECT",
+      "T1.Airline",
+      "FROM",
+      "AIRLINES",
+      "AS",
+      "T1",
+      "JOIN",
+      "FLIGHTS",
+      "AS",
+      "T2",
+      "ON",
+      "T1.uid",
+      "=",
+      "T2.Airline",
+      "GROUP",
+      "BY",
+      "T1.Airline",
+      "HAVING",
+      "count",
+      "(",
+      "*",
+      ")",
+      ">",
+      "10"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "t1",
+      ".",
+      "airline",
+      "from",
+      "airlines",
+      "as",
+      "t1",
+      "join",
+      "flights",
+      "as",
+      "t2",
+      "on",
+      "t1",
+      ".",
+      "uid",
+      "=",
+      "t2",
+      ".",
+      "airline",
+      "group",
+      "by",
+      "t1",
+      ".",
+      "airline",
+      "having",
+      "count",
+      "(",
+      "*",
+      ")",
+      ">",
+      "value"
+    ],
+    "question": "Which airlines have at least 10 flights?",
+    "question_toks": [
+      "Which",
+      "airlines",
+      "have",
+      "at",
+      "least",
+      "10",
+      "flights",
+      "?"
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            0
+          ],
+          [
+            "table_unit",
+            2
+          ]
+        ],
+        "conds": [
+          [
+            false,
+            2,
+            [
+              0,
+              [
+                0,
+                1,
+                false
+              ],
+              null
+            ],
+            [
+              0,
+              10,
+              false
+            ],
+            null
+          ]
+        ]
+      },
+      "select": [
+        false,
+        [
+          [
+            0,
+            [
+              0,
+              [
+                0,
+                2,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [],
+      "groupBy": [
+        [
+          0,
+          2,
+          false
+        ]
+      ],
+      "having": [
+        [
+          false,
+          3,
+          [
+            0,
+            [
+              3,
+              0,
+              false
+            ],
+            null
+          ],
+          10.0,
+          null
+        ]
+      ],
+      "orderBy": [],
+      "limit": null,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT T1.Airline FROM AIRLINES AS T1 JOIN FLIGHTS AS T2 ON T1.uid  =  T2.Airline GROUP BY T1.Airline HAVING count(*)  <  200",
+    "query_toks": [
+      "SELECT",
+      "T1.Airline",
+      "FROM",
+      "AIRLINES",
+      "AS",
+      "T1",
+      "JOIN",
+      "FLIGHTS",
+      "AS",
+      "T2",
+      "ON",
+      "T1.uid",
+      "=",
+      "T2.Airline",
+      "GROUP",
+      "BY",
+      "T1.Airline",
+      "HAVING",
+      "count",
+      "(",
+      "*",
+      ")",
+      "<",
+      "200"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "t1",
+      ".",
+      "airline",
+      "from",
+      "airlines",
+      "as",
+      "t1",
+      "join",
+      "flights",
+      "as",
+      "t2",
+      "on",
+      "t1",
+      ".",
+      "uid",
+      "=",
+      "t2",
+      ".",
+      "airline",
+      "group",
+      "by",
+      "t1",
+      ".",
+      "airline",
+      "having",
+      "count",
+      "(",
+      "*",
+      ")",
+      "<",
+      "value"
+    ],
+    "question": "Find all airlines that have fewer than 200 flights.",
+    "question_toks": [
+      "Find",
+      "all",
+      "airlines",
+      "that",
+      "have",
+      "fewer",
+      "than",
+      "200",
+      "flights",
+      "."
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            0
+          ],
+          [
+            "table_unit",
+            2
+          ]
+        ],
+        "conds": [
+          [
+            false,
+            2,
+            [
+              0,
+              [
+                0,
+                1,
+                false
+              ],
+              null
+            ],
+            [
+              0,
+              10,
+              false
+            ],
+            null
+          ]
+        ]
+      },
+      "select": [
+        false,
+        [
+          [
+            0,
+            [
+              0,
+              [
+                0,
+                2,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [],
+      "groupBy": [
+        [
+          0,
+          2,
+          false
+        ]
+      ],
+      "having": [
+        [
+          false,
+          4,
+          [
+            0,
+            [
+              3,
+              0,
+              false
+            ],
+            null
+          ],
+          200.0,
+          null
+        ]
+      ],
+      "orderBy": [],
+      "limit": null,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT T1.Airline FROM AIRLINES AS T1 JOIN FLIGHTS AS T2 ON T1.uid  =  T2.Airline GROUP BY T1.Airline HAVING count(*)  <  200",
+    "query_toks": [
+      "SELECT",
+      "T1.Airline",
+      "FROM",
+      "AIRLINES",
+      "AS",
+      "T1",
+      "JOIN",
+      "FLIGHTS",
+      "AS",
+      "T2",
+      "ON",
+      "T1.uid",
+      "=",
+      "T2.Airline",
+      "GROUP",
+      "BY",
+      "T1.Airline",
+      "HAVING",
+      "count",
+      "(",
+      "*",
+      ")",
+      "<",
+      "200"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "t1",
+      ".",
+      "airline",
+      "from",
+      "airlines",
+      "as",
+      "t1",
+      "join",
+      "flights",
+      "as",
+      "t2",
+      "on",
+      "t1",
+      ".",
+      "uid",
+      "=",
+      "t2",
+      ".",
+      "airline",
+      "group",
+      "by",
+      "t1",
+      ".",
+      "airline",
+      "having",
+      "count",
+      "(",
+      "*",
+      ")",
+      "<",
+      "value"
+    ],
+    "question": "Which airlines have less than 200 flights?",
+    "question_toks": [
+      "Which",
+      "airlines",
+      "have",
+      "less",
+      "than",
+      "200",
+      "flights",
+      "?"
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            0
+          ],
+          [
+            "table_unit",
+            2
+          ]
+        ],
+        "conds": [
+          [
+            false,
+            2,
+            [
+              0,
+              [
+                0,
+                1,
+                false
+              ],
+              null
+            ],
+            [
+              0,
+              10,
+              false
+            ],
+            null
+          ]
+        ]
+      },
+      "select": [
+        false,
+        [
+          [
+            0,
+            [
+              0,
+              [
+                0,
+                2,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [],
+      "groupBy": [
+        [
+          0,
+          2,
+          false
+        ]
+      ],
+      "having": [
+        [
+          false,
+          4,
+          [
+            0,
+            [
+              3,
+              0,
+              false
+            ],
+            null
+          ],
+          200.0,
+          null
+        ]
+      ],
+      "orderBy": [],
+      "limit": null,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT T1.FlightNo FROM FLIGHTS AS T1 JOIN AIRLINES AS T2 ON T2.uid  =  T1.Airline WHERE T2.Airline  =  \"United Airlines\"",
+    "query_toks": [
+      "SELECT",
+      "T1.FlightNo",
+      "FROM",
+      "FLIGHTS",
+      "AS",
+      "T1",
+      "JOIN",
+      "AIRLINES",
+      "AS",
+      "T2",
+      "ON",
+      "T2.uid",
+      "=",
+      "T1.Airline",
+      "WHERE",
+      "T2.Airline",
+      "=",
+      "``",
+      "United",
+      "Airlines",
+      "''"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "t1",
+      ".",
+      "flightno",
+      "from",
+      "flights",
+      "as",
+      "t1",
+      "join",
+      "airlines",
+      "as",
+      "t2",
+      "on",
+      "t2",
+      ".",
+      "uid",
+      "=",
+      "t1",
+      ".",
+      "airline",
+      "where",
+      "t2",
+      ".",
+      "airline",
+      "=",
+      "value"
+    ],
+    "question": "What are flight numbers of Airline \"United Airlines\"?",
+    "question_toks": [
+      "What",
+      "are",
+      "flight",
+      "numbers",
+      "of",
+      "Airline",
+      "``",
+      "United",
+      "Airlines",
+      "''",
+      "?"
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            2
+          ],
+          [
+            "table_unit",
+            0
+          ]
+        ],
+        "conds": [
+          [
+            false,
+            2,
+            [
+              0,
+              [
+                0,
+                1,
+                false
+              ],
+              null
+            ],
+            [
+              0,
+              10,
+              false
+            ],
+            null
+          ]
+        ]
+      },
+      "select": [
+        false,
+        [
+          [
+            0,
+            [
+              0,
+              [
+                0,
+                11,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [
+        [
+          false,
+          2,
+          [
+            0,
+            [
+              0,
+              2,
+              false
+            ],
+            null
+          ],
+          "\"United Airlines\"",
+          null
+        ]
+      ],
+      "groupBy": [],
+      "having": [],
+      "orderBy": [],
+      "limit": null,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT T1.FlightNo FROM FLIGHTS AS T1 JOIN AIRLINES AS T2 ON T2.uid  =  T1.Airline WHERE T2.Airline  =  \"United Airlines\"",
+    "query_toks": [
+      "SELECT",
+      "T1.FlightNo",
+      "FROM",
+      "FLIGHTS",
+      "AS",
+      "T1",
+      "JOIN",
+      "AIRLINES",
+      "AS",
+      "T2",
+      "ON",
+      "T2.uid",
+      "=",
+      "T1.Airline",
+      "WHERE",
+      "T2.Airline",
+      "=",
+      "``",
+      "United",
+      "Airlines",
+      "''"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "t1",
+      ".",
+      "flightno",
+      "from",
+      "flights",
+      "as",
+      "t1",
+      "join",
+      "airlines",
+      "as",
+      "t2",
+      "on",
+      "t2",
+      ".",
+      "uid",
+      "=",
+      "t1",
+      ".",
+      "airline",
+      "where",
+      "t2",
+      ".",
+      "airline",
+      "=",
+      "value"
+    ],
+    "question": "Which flight numbers correspond to United Airlines flights?",
+    "question_toks": [
+      "Which",
+      "flight",
+      "numbers",
+      "correspond",
+      "to",
+      "United",
+      "Airlines",
+      "flights",
+      "?"
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            2
+          ],
+          [
+            "table_unit",
+            0
+          ]
+        ],
+        "conds": [
+          [
+            false,
+            2,
+            [
+              0,
+              [
+                0,
+                1,
+                false
+              ],
+              null
+            ],
+            [
+              0,
+              10,
+              false
+            ],
+            null
+          ]
+        ]
+      },
+      "select": [
+        false,
+        [
+          [
+            0,
+            [
+              0,
+              [
+                0,
+                11,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [
+        [
+          false,
+          2,
+          [
+            0,
+            [
+              0,
+              2,
+              false
+            ],
+            null
+          ],
+          "\"United Airlines\"",
+          null
+        ]
+      ],
+      "groupBy": [],
+      "having": [],
+      "orderBy": [],
+      "limit": null,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT FlightNo FROM FLIGHTS WHERE SourceAirport  =  \"APG\"",
+    "query_toks": [
+      "SELECT",
+      "FlightNo",
+      "FROM",
+      "FLIGHTS",
+      "WHERE",
+      "SourceAirport",
+      "=",
+      "``",
+      "APG",
+      "''"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "flightno",
+      "from",
+      "flights",
+      "where",
+      "sourceairport",
+      "=",
+      "value"
+    ],
+    "question": "What are flight numbers of flights departing from Airport \"APG\"?",
+    "question_toks": [
+      "What",
+      "are",
+      "flight",
+      "numbers",
+      "of",
+      "flights",
+      "departing",
+      "from",
+      "Airport",
+      "``",
+      "APG",
+      "''",
+      "?"
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            2
+          ]
+        ],
+        "conds": []
+      },
+      "select": [
+        false,
+        [
+          [
+            0,
+            [
+              0,
+              [
+                0,
+                11,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [
+        [
+          false,
+          2,
+          [
+            0,
+            [
+              0,
+              12,
+              false
+            ],
+            null
+          ],
+          "\"APG\"",
+          null
+        ]
+      ],
+      "groupBy": [],
+      "having": [],
+      "orderBy": [],
+      "limit": null,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT FlightNo FROM FLIGHTS WHERE SourceAirport  =  \"APG\"",
+    "query_toks": [
+      "SELECT",
+      "FlightNo",
+      "FROM",
+      "FLIGHTS",
+      "WHERE",
+      "SourceAirport",
+      "=",
+      "``",
+      "APG",
+      "''"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "flightno",
+      "from",
+      "flights",
+      "where",
+      "sourceairport",
+      "=",
+      "value"
+    ],
+    "question": "Give the flight numbers of flights leaving from APG.",
+    "question_toks": [
+      "Give",
+      "the",
+      "flight",
+      "numbers",
+      "of",
+      "flights",
+      "leaving",
+      "from",
+      "APG",
+      "."
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            2
+          ]
+        ],
+        "conds": []
+      },
+      "select": [
+        false,
+        [
+          [
+            0,
+            [
+              0,
+              [
+                0,
+                11,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [
+        [
+          false,
+          2,
+          [
+            0,
+            [
+              0,
+              12,
+              false
+            ],
+            null
+          ],
+          "\"APG\"",
+          null
+        ]
+      ],
+      "groupBy": [],
+      "having": [],
+      "orderBy": [],
+      "limit": null,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT FlightNo FROM FLIGHTS WHERE DestAirport  =  \"APG\"",
+    "query_toks": [
+      "SELECT",
+      "FlightNo",
+      "FROM",
+      "FLIGHTS",
+      "WHERE",
+      "DestAirport",
+      "=",
+      "``",
+      "APG",
+      "''"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "flightno",
+      "from",
+      "flights",
+      "where",
+      "destairport",
+      "=",
+      "value"
+    ],
+    "question": "What are flight numbers of flights arriving at Airport \"APG\"?",
+    "question_toks": [
+      "What",
+      "are",
+      "flight",
+      "numbers",
+      "of",
+      "flights",
+      "arriving",
+      "at",
+      "Airport",
+      "``",
+      "APG",
+      "''",
+      "?"
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            2
+          ]
+        ],
+        "conds": []
+      },
+      "select": [
+        false,
+        [
+          [
+            0,
+            [
+              0,
+              [
+                0,
+                11,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [
+        [
+          false,
+          2,
+          [
+            0,
+            [
+              0,
+              13,
+              false
+            ],
+            null
+          ],
+          "\"APG\"",
+          null
+        ]
+      ],
+      "groupBy": [],
+      "having": [],
+      "orderBy": [],
+      "limit": null,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT FlightNo FROM FLIGHTS WHERE DestAirport  =  \"APG\"",
+    "query_toks": [
+      "SELECT",
+      "FlightNo",
+      "FROM",
+      "FLIGHTS",
+      "WHERE",
+      "DestAirport",
+      "=",
+      "``",
+      "APG",
+      "''"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "flightno",
+      "from",
+      "flights",
+      "where",
+      "destairport",
+      "=",
+      "value"
+    ],
+    "question": "Give the flight numbers of flights landing at APG.",
+    "question_toks": [
+      "Give",
+      "the",
+      "flight",
+      "numbers",
+      "of",
+      "flights",
+      "landing",
+      "at",
+      "APG",
+      "."
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            2
+          ]
+        ],
+        "conds": []
+      },
+      "select": [
+        false,
+        [
+          [
+            0,
+            [
+              0,
+              [
+                0,
+                11,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [
+        [
+          false,
+          2,
+          [
+            0,
+            [
+              0,
+              13,
+              false
+            ],
+            null
+          ],
+          "\"APG\"",
+          null
+        ]
+      ],
+      "groupBy": [],
+      "having": [],
+      "orderBy": [],
+      "limit": null,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT T1.FlightNo FROM FLIGHTS AS T1 JOIN AIRPORTS AS T2 ON T1.SourceAirport   =  T2.AirportCode WHERE T2.City  =  \"Aberdeen\"",
+    "query_toks": [
+      "SELECT",
+      "T1.FlightNo",
+      "FROM",
+      "FLIGHTS",
+      "AS",
+      "T1",
+      "JOIN",
+      "AIRPORTS",
+      "AS",
+      "T2",
+      "ON",
+      "T1.SourceAirport",
+      "=",
+      "T2.AirportCode",
+      "WHERE",
+      "T2.City",
+      "=",
+      "``",
+      "Aberdeen",
+      "''"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "t1",
+      ".",
+      "flightno",
+      "from",
+      "flights",
+      "as",
+      "t1",
+      "join",
+      "airports",
+      "as",
+      "t2",
+      "on",
+      "t1",
+      ".",
+      "sourceairport",
+      "=",
+      "t2",
+      ".",
+      "airportcode",
+      "where",
+      "t2",
+      ".",
+      "city",
+      "=",
+      "value"
+    ],
+    "question": "What are flight numbers of flights departing from City \"Aberdeen \"?",
+    "question_toks": [
+      "What",
+      "are",
+      "flight",
+      "numbers",
+      "of",
+      "flights",
+      "departing",
+      "from",
+      "City",
+      "``",
+      "Aberdeen",
+      "``",
+      "?"
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            2
+          ],
+          [
+            "table_unit",
+            1
+          ]
+        ],
+        "conds": [
+          [
+            false,
+            2,
+            [
+              0,
+              [
+                0,
+                12,
+                false
+              ],
+              null
+            ],
+            [
+              0,
+              6,
+              false
+            ],
+            null
+          ]
+        ]
+      },
+      "select": [
+        false,
+        [
+          [
+            0,
+            [
+              0,
+              [
+                0,
+                11,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [
+        [
+          false,
+          2,
+          [
+            0,
+            [
+              0,
+              5,
+              false
+            ],
+            null
+          ],
+          "\"Aberdeen\"",
+          null
+        ]
+      ],
+      "groupBy": [],
+      "having": [],
+      "orderBy": [],
+      "limit": null,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT T1.FlightNo FROM FLIGHTS AS T1 JOIN AIRPORTS AS T2 ON T1.SourceAirport   =  T2.AirportCode WHERE T2.City  =  \"Aberdeen\"",
+    "query_toks": [
+      "SELECT",
+      "T1.FlightNo",
+      "FROM",
+      "FLIGHTS",
+      "AS",
+      "T1",
+      "JOIN",
+      "AIRPORTS",
+      "AS",
+      "T2",
+      "ON",
+      "T1.SourceAirport",
+      "=",
+      "T2.AirportCode",
+      "WHERE",
+      "T2.City",
+      "=",
+      "``",
+      "Aberdeen",
+      "''"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "t1",
+      ".",
+      "flightno",
+      "from",
+      "flights",
+      "as",
+      "t1",
+      "join",
+      "airports",
+      "as",
+      "t2",
+      "on",
+      "t1",
+      ".",
+      "sourceairport",
+      "=",
+      "t2",
+      ".",
+      "airportcode",
+      "where",
+      "t2",
+      ".",
+      "city",
+      "=",
+      "value"
+    ],
+    "question": "Give the flight numbers of flights leaving from Aberdeen.",
+    "question_toks": [
+      "Give",
+      "the",
+      "flight",
+      "numbers",
+      "of",
+      "flights",
+      "leaving",
+      "from",
+      "Aberdeen",
+      "."
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            2
+          ],
+          [
+            "table_unit",
+            1
+          ]
+        ],
+        "conds": [
+          [
+            false,
+            2,
+            [
+              0,
+              [
+                0,
+                12,
+                false
+              ],
+              null
+            ],
+            [
+              0,
+              6,
+              false
+            ],
+            null
+          ]
+        ]
+      },
+      "select": [
+        false,
+        [
+          [
+            0,
+            [
+              0,
+              [
+                0,
+                11,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [
+        [
+          false,
+          2,
+          [
+            0,
+            [
+              0,
+              5,
+              false
+            ],
+            null
+          ],
+          "\"Aberdeen\"",
+          null
+        ]
+      ],
+      "groupBy": [],
+      "having": [],
+      "orderBy": [],
+      "limit": null,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT T1.FlightNo FROM FLIGHTS AS T1 JOIN AIRPORTS AS T2 ON T1.DestAirport   =  T2.AirportCode WHERE T2.City  =  \"Aberdeen\"",
+    "query_toks": [
+      "SELECT",
+      "T1.FlightNo",
+      "FROM",
+      "FLIGHTS",
+      "AS",
+      "T1",
+      "JOIN",
+      "AIRPORTS",
+      "AS",
+      "T2",
+      "ON",
+      "T1.DestAirport",
+      "=",
+      "T2.AirportCode",
+      "WHERE",
+      "T2.City",
+      "=",
+      "``",
+      "Aberdeen",
+      "''"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "t1",
+      ".",
+      "flightno",
+      "from",
+      "flights",
+      "as",
+      "t1",
+      "join",
+      "airports",
+      "as",
+      "t2",
+      "on",
+      "t1",
+      ".",
+      "destairport",
+      "=",
+      "t2",
+      ".",
+      "airportcode",
+      "where",
+      "t2",
+      ".",
+      "city",
+      "=",
+      "value"
+    ],
+    "question": "What are flight numbers of flights arriving at City \"Aberdeen\"?",
+    "question_toks": [
+      "What",
+      "are",
+      "flight",
+      "numbers",
+      "of",
+      "flights",
+      "arriving",
+      "at",
+      "City",
+      "``",
+      "Aberdeen",
+      "''",
+      "?"
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            2
+          ],
+          [
+            "table_unit",
+            1
+          ]
+        ],
+        "conds": [
+          [
+            false,
+            2,
+            [
+              0,
+              [
+                0,
+                13,
+                false
+              ],
+              null
+            ],
+            [
+              0,
+              6,
+              false
+            ],
+            null
+          ]
+        ]
+      },
+      "select": [
+        false,
+        [
+          [
+            0,
+            [
+              0,
+              [
+                0,
+                11,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [
+        [
+          false,
+          2,
+          [
+            0,
+            [
+              0,
+              5,
+              false
+            ],
+            null
+          ],
+          "\"Aberdeen\"",
+          null
+        ]
+      ],
+      "groupBy": [],
+      "having": [],
+      "orderBy": [],
+      "limit": null,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT T1.FlightNo FROM FLIGHTS AS T1 JOIN AIRPORTS AS T2 ON T1.DestAirport   =  T2.AirportCode WHERE T2.City  =  \"Aberdeen\"",
+    "query_toks": [
+      "SELECT",
+      "T1.FlightNo",
+      "FROM",
+      "FLIGHTS",
+      "AS",
+      "T1",
+      "JOIN",
+      "AIRPORTS",
+      "AS",
+      "T2",
+      "ON",
+      "T1.DestAirport",
+      "=",
+      "T2.AirportCode",
+      "WHERE",
+      "T2.City",
+      "=",
+      "``",
+      "Aberdeen",
+      "''"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "t1",
+      ".",
+      "flightno",
+      "from",
+      "flights",
+      "as",
+      "t1",
+      "join",
+      "airports",
+      "as",
+      "t2",
+      "on",
+      "t1",
+      ".",
+      "destairport",
+      "=",
+      "t2",
+      ".",
+      "airportcode",
+      "where",
+      "t2",
+      ".",
+      "city",
+      "=",
+      "value"
+    ],
+    "question": "Give the flight numbers of flights arriving in Aberdeen.",
+    "question_toks": [
+      "Give",
+      "the",
+      "flight",
+      "numbers",
+      "of",
+      "flights",
+      "arriving",
+      "in",
+      "Aberdeen",
+      "."
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            2
+          ],
+          [
+            "table_unit",
+            1
+          ]
+        ],
+        "conds": [
+          [
+            false,
+            2,
+            [
+              0,
+              [
+                0,
+                13,
+                false
+              ],
+              null
+            ],
+            [
+              0,
+              6,
+              false
+            ],
+            null
+          ]
+        ]
+      },
+      "select": [
+        false,
+        [
+          [
+            0,
+            [
+              0,
+              [
+                0,
+                11,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [
+        [
+          false,
+          2,
+          [
+            0,
+            [
+              0,
+              5,
+              false
+            ],
+            null
+          ],
+          "\"Aberdeen\"",
+          null
+        ]
+      ],
+      "groupBy": [],
+      "having": [],
+      "orderBy": [],
+      "limit": null,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT count(*) FROM Flights AS T1 JOIN Airports AS T2 ON T1.DestAirport  =  T2.AirportCode WHERE T2.city  =  \"Aberdeen\" OR T2.city  =  \"Abilene\"",
+    "query_toks": [
+      "SELECT",
+      "count",
+      "(",
+      "*",
+      ")",
+      "FROM",
+      "Flights",
+      "AS",
+      "T1",
+      "JOIN",
+      "Airports",
+      "AS",
+      "T2",
+      "ON",
+      "T1.DestAirport",
+      "=",
+      "T2.AirportCode",
+      "WHERE",
+      "T2.city",
+      "=",
+      "``",
+      "Aberdeen",
+      "''",
+      "OR",
+      "T2.city",
+      "=",
+      "``",
+      "Abilene",
+      "''"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "count",
+      "(",
+      "*",
+      ")",
+      "from",
+      "flights",
+      "as",
+      "t1",
+      "join",
+      "airports",
+      "as",
+      "t2",
+      "on",
+      "t1",
+      ".",
+      "destairport",
+      "=",
+      "t2",
+      ".",
+      "airportcode",
+      "where",
+      "t2",
+      ".",
+      "city",
+      "=",
+      "value",
+      "or",
+      "t2",
+      ".",
+      "city",
+      "=",
+      "value"
+    ],
+    "question": "Find the number of flights landing in the city of Aberdeen or Abilene.",
+    "question_toks": [
+      "Find",
+      "the",
+      "number",
+      "of",
+      "flights",
+      "landing",
+      "in",
+      "the",
+      "city",
+      "of",
+      "Aberdeen",
+      "or",
+      "Abilene",
+      "."
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            2
+          ],
+          [
+            "table_unit",
+            1
+          ]
+        ],
+        "conds": [
+          [
+            false,
+            2,
+            [
+              0,
+              [
+                0,
+                13,
+                false
+              ],
+              null
+            ],
+            [
+              0,
+              6,
+              false
+            ],
+            null
+          ]
+        ]
+      },
+      "select": [
+        false,
+        [
+          [
+            3,
+            [
+              0,
+              [
+                0,
+                0,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [
+        [
+          false,
+          2,
+          [
+            0,
+            [
+              0,
+              5,
+              false
+            ],
+            null
+          ],
+          "\"Aberdeen\"",
+          null
+        ],
+        "or",
+        [
+          false,
+          2,
+          [
+            0,
+            [
+              0,
+              5,
+              false
+            ],
+            null
+          ],
+          "\"Abilene\"",
+          null
+        ]
+      ],
+      "groupBy": [],
+      "having": [],
+      "orderBy": [],
+      "limit": null,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT count(*) FROM Flights AS T1 JOIN Airports AS T2 ON T1.DestAirport  =  T2.AirportCode WHERE T2.city  =  \"Aberdeen\" OR T2.city  =  \"Abilene\"",
+    "query_toks": [
+      "SELECT",
+      "count",
+      "(",
+      "*",
+      ")",
+      "FROM",
+      "Flights",
+      "AS",
+      "T1",
+      "JOIN",
+      "Airports",
+      "AS",
+      "T2",
+      "ON",
+      "T1.DestAirport",
+      "=",
+      "T2.AirportCode",
+      "WHERE",
+      "T2.city",
+      "=",
+      "``",
+      "Aberdeen",
+      "''",
+      "OR",
+      "T2.city",
+      "=",
+      "``",
+      "Abilene",
+      "''"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "count",
+      "(",
+      "*",
+      ")",
+      "from",
+      "flights",
+      "as",
+      "t1",
+      "join",
+      "airports",
+      "as",
+      "t2",
+      "on",
+      "t1",
+      ".",
+      "destairport",
+      "=",
+      "t2",
+      ".",
+      "airportcode",
+      "where",
+      "t2",
+      ".",
+      "city",
+      "=",
+      "value",
+      "or",
+      "t2",
+      ".",
+      "city",
+      "=",
+      "value"
+    ],
+    "question": "How many flights land in Aberdeen or Abilene?",
+    "question_toks": [
+      "How",
+      "many",
+      "flights",
+      "land",
+      "in",
+      "Aberdeen",
+      "or",
+      "Abilene",
+      "?"
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            2
+          ],
+          [
+            "table_unit",
+            1
+          ]
+        ],
+        "conds": [
+          [
+            false,
+            2,
+            [
+              0,
+              [
+                0,
+                13,
+                false
+              ],
+              null
+            ],
+            [
+              0,
+              6,
+              false
+            ],
+            null
+          ]
+        ]
+      },
+      "select": [
+        false,
+        [
+          [
+            3,
+            [
+              0,
+              [
+                0,
+                0,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [
+        [
+          false,
+          2,
+          [
+            0,
+            [
+              0,
+              5,
+              false
+            ],
+            null
+          ],
+          "\"Aberdeen\"",
+          null
+        ],
+        "or",
+        [
+          false,
+          2,
+          [
+            0,
+            [
+              0,
+              5,
+              false
+            ],
+            null
+          ],
+          "\"Abilene\"",
+          null
+        ]
+      ],
+      "groupBy": [],
+      "having": [],
+      "orderBy": [],
+      "limit": null,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT AirportName FROM Airports WHERE AirportCode NOT IN (SELECT SourceAirport FROM Flights UNION SELECT DestAirport FROM Flights)",
+    "query_toks": [
+      "SELECT",
+      "AirportName",
+      "FROM",
+      "Airports",
+      "WHERE",
+      "AirportCode",
+      "NOT",
+      "IN",
+      "(",
+      "SELECT",
+      "SourceAirport",
+      "FROM",
+      "Flights",
+      "UNION",
+      "SELECT",
+      "DestAirport",
+      "FROM",
+      "Flights",
+      ")"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "airportname",
+      "from",
+      "airports",
+      "where",
+      "airportcode",
+      "not",
+      "in",
+      "(",
+      "select",
+      "sourceairport",
+      "from",
+      "flights",
+      "union",
+      "select",
+      "destairport",
+      "from",
+      "flights",
+      ")"
+    ],
+    "question": "Find the name of airports which do not have any flight in and out.",
+    "question_toks": [
+      "Find",
+      "the",
+      "name",
+      "of",
+      "airports",
+      "which",
+      "do",
+      "not",
+      "have",
+      "any",
+      "flight",
+      "in",
+      "and",
+      "out",
+      "."
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            1
+          ]
+        ],
+        "conds": []
+      },
+      "select": [
+        false,
+        [
+          [
+            0,
+            [
+              0,
+              [
+                0,
+                7,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [
+        [
+          true,
+          8,
+          [
+            0,
+            [
+              0,
+              6,
+              false
+            ],
+            null
+          ],
+          {
+            "from": {
+              "table_units": [
+                [
+                  "table_unit",
+                  2
+                ]
+              ],
+              "conds": []
+            },
+            "select": [
+              false,
+              [
+                [
+                  0,
+                  [
+                    0,
+                    [
+                      0,
+                      12,
+                      false
+                    ],
+                    null
+                  ]
+                ]
+              ]
+            ],
+            "where": [],
+            "groupBy": [],
+            "having": [],
+            "orderBy": [],
+            "limit": null,
+            "intersect": null,
+            "union": {
+              "from": {
+                "table_units": [
+                  [
+                    "table_unit",
+                    2
+                  ]
+                ],
+                "conds": []
+              },
+              "select": [
+                false,
+                [
+                  [
+                    0,
+                    [
+                      0,
+                      [
+                        0,
+                        13,
+                        false
+                      ],
+                      null
+                    ]
+                  ]
+                ]
+              ],
+              "where": [],
+              "groupBy": [],
+              "having": [],
+              "orderBy": [],
+              "limit": null,
+              "intersect": null,
+              "union": null,
+              "except": null
+            },
+            "except": null
+          },
+          null
+        ]
+      ],
+      "groupBy": [],
+      "having": [],
+      "orderBy": [],
+      "limit": null,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  },
+  {
+    "db_id": "flight_2",
+    "query": "SELECT AirportName FROM Airports WHERE AirportCode NOT IN (SELECT SourceAirport FROM Flights UNION SELECT DestAirport FROM Flights)",
+    "query_toks": [
+      "SELECT",
+      "AirportName",
+      "FROM",
+      "Airports",
+      "WHERE",
+      "AirportCode",
+      "NOT",
+      "IN",
+      "(",
+      "SELECT",
+      "SourceAirport",
+      "FROM",
+      "Flights",
+      "UNION",
+      "SELECT",
+      "DestAirport",
+      "FROM",
+      "Flights",
+      ")"
+    ],
+    "query_toks_no_value": [
+      "select",
+      "airportname",
+      "from",
+      "airports",
+      "where",
+      "airportcode",
+      "not",
+      "in",
+      "(",
+      "select",
+      "sourceairport",
+      "from",
+      "flights",
+      "union",
+      "select",
+      "destairport",
+      "from",
+      "flights",
+      ")"
+    ],
+    "question": "Which airports do not have departing or arriving flights?",
+    "question_toks": [
+      "Which",
+      "airports",
+      "do",
+      "not",
+      "have",
+      "departing",
+      "or",
+      "arriving",
+      "flights",
+      "?"
+    ],
+    "sql": {
+      "from": {
+        "table_units": [
+          [
+            "table_unit",
+            1
+          ]
+        ],
+        "conds": []
+      },
+      "select": [
+        false,
+        [
+          [
+            0,
+            [
+              0,
+              [
+                0,
+                7,
+                false
+              ],
+              null
+            ]
+          ]
+        ]
+      ],
+      "where": [
+        [
+          true,
+          8,
+          [
+            0,
+            [
+              0,
+              6,
+              false
+            ],
+            null
+          ],
+          {
+            "from": {
+              "table_units": [
+                [
+                  "table_unit",
+                  2
+                ]
+              ],
+              "conds": []
+            },
+            "select": [
+              false,
+              [
+                [
+                  0,
+                  [
+                    0,
+                    [
+                      0,
+                      12,
+                      false
+                    ],
+                    null
+                  ]
+                ]
+              ]
+            ],
+            "where": [],
+            "groupBy": [],
+            "having": [],
+            "orderBy": [],
+            "limit": null,
+            "intersect": null,
+            "union": {
+              "from": {
+                "table_units": [
+                  [
+                    "table_unit",
+                    2
+                  ]
+                ],
+                "conds": []
+              },
+              "select": [
+                false,
+                [
+                  [
+                    0,
+                    [
+                      0,
+                      [
+                        0,
+                        13,
+                        false
+                      ],
+                      null
+                    ]
+                  ]
+                ]
+              ],
+              "where": [],
+              "groupBy": [],
+              "having": [],
+              "orderBy": [],
+              "limit": null,
+              "intersect": null,
+              "union": null,
+              "except": null
+            },
+            "except": null
+          },
+          null
+        ]
+      ],
+      "groupBy": [],
+      "having": [],
+      "orderBy": [],
+      "limit": null,
+      "intersect": null,
+      "union": null,
+      "except": null
+    }
+  }
+]

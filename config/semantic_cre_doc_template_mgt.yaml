@@ -1,0 +1,155 @@
+# ============================================================================
+# 第七个业务域语义层：Spider `cre_Doc_Template_Mgt`（公开基准库）
+#
+# 用途：跨库外部基准的文档/模板管理域 —— 换域只加 YAML，不改引擎代码。
+# 覆盖：文档/模板/段落计数、去重模板计数、按模板类型或文档名过滤的计数；
+#       行级列举、argmax、EXCEPT、HAVING 等句式显式拒答。
+# ============================================================================
+
+dimensions: []
+
+filter_templates:
+  template_type_code: "t.template_type_code {op} {value}"
+  document_name: "d.document_name {op} {value}"
+
+filter_ops:
+  template_type_code: {eq: "=", ne: "!=", in: "IN", nin: "NOT IN"}
+  document_name: {eq: "=", ne: "!=", in: "IN", nin: "NOT IN"}
+
+metric_ops:
+  eq: "="
+  ne: "!="
+  lt: "<"
+  lte: "<="
+  gt: ">"
+  gte: ">="
+  between: "BETWEEN"
+  in: "IN"
+
+metrics:
+  - key: documents_count
+    name: 文档数
+    desc: 文档总数（COUNT(*)）
+    metric_expr: "COUNT(*)"
+    from_clause: "FROM Documents d"
+    join_clause: ""
+    where_core: "1=1"
+    support_dims: []
+    support_filters: []
+    owner: 数据组-文档域
+    version: v1
+    additive: true
+
+  - key: documents_using_template_type_count
+    name: 指定模板类型的文档数
+    desc: 使用指定模板类型的文档数（COUNT(*)），按模板类型过滤
+    metric_expr: "COUNT(*)"
+    from_clause: "FROM Documents d"
+    join_clause: "JOIN Templates t ON d.template_id = t.template_id"
+    where_core: "1=1"
+    support_dims: []
+    support_filters: [template_type_code]
+    owner: 数据组-文档域
+    version: v1
+    additive: true
+
+  - key: templates_count
+    name: 模板数
+    desc: 模板个数（COUNT(*)），可按模板类型过滤
+    metric_expr: "COUNT(*)"
+    from_clause: "FROM Templates t"
+    join_clause: ""
+    where_core: "1=1"
+    support_dims: []
+    support_filters: [template_type_code]
+    owner: 数据组-文档域
+    version: v1
+    additive: true
+
+  - key: distinct_templates_used_count
+    name: 被文档使用的模板数
+    desc: 文档使用到的去重模板数（COUNT(DISTINCT template_id)）
+    metric_expr: "COUNT(DISTINCT d.template_id)"
+    from_clause: "FROM Documents d"
+    join_clause: ""
+    where_core: "1=1"
+    support_dims: []
+    support_filters: []
+    owner: 数据组-文档域
+    version: v1
+    additive: false
+
+  - key: paragraphs_count
+    name: 段落数
+    desc: 段落总数（COUNT(*)）
+    metric_expr: "COUNT(*)"
+    from_clause: "FROM Paragraphs p"
+    join_clause: ""
+    where_core: "1=1"
+    support_dims: []
+    support_filters: []
+    owner: 数据组-文档域
+    version: v1
+    additive: true
+
+  - key: paragraphs_for_document_count
+    name: 指定文档的段落数
+    desc: 指定文档名的段落数（COUNT(*)），按文档名过滤
+    metric_expr: "COUNT(*)"
+    from_clause: "FROM Paragraphs p"
+    join_clause: "JOIN Documents d ON p.document_id = d.document_id"
+    where_core: "1=1"
+    support_dims: []
+    support_filters: [document_name]
+    owner: 数据组-文档域
+    version: v1
+    additive: true
+
+matcher_keywords:
+  metrics:
+    documents_count:
+      - "how many documents do we have"
+      - "count the number of documents"
+    documents_using_template_type_count:
+      - "how many documents are using the template"
+      - "count the number of documents that use"
+    templates_count:
+      - "how many templates do we have"
+      - "count the number of templates"
+      - "how many templates have template type code"
+      - "number of templates of the type"
+    distinct_templates_used_count:
+      - "how many different templates do all document use"
+      - "count the number of different templates used for documents"
+    paragraphs_count:
+      - "how many paragraphs in total"
+      - "count the number of paragraphs"
+    paragraphs_for_document_count:
+      - "how many paragraphs for the document"
+      - "count the number of paragraphs in the document"
+
+  dimensions: {}
+
+  filter_values:
+    template_type_code:
+      column: "Templates.template_type_code"
+    document_name:
+      column: "Documents.Document_Name"
+
+  unsupported_patterns:
+    - pattern: "\\b(?:most|largest|greatest|highest|lowest|fewest|least|biggest|smallest|best|worst|top\\s+\\d+|maximum|minimum)\\b"
+      reason: "取最大/最小者（argmax）或排名语义：语义层只返回度量值"
+    - pattern: "\\bor\\b|\\bboth\\b|\\beither\\b"
+      reason: "析取/交集条件（OR / both / either）"
+    - pattern: "\\b(?:intersect|except|union)\\b"
+      reason: "集合运算（INTERSECT/EXCEPT/UNION）"
+
+permissions:
+  roles:
+    analyst:
+      allowed_tables: "*"
+      allowed_columns: "*"
+    admin:
+      allowed_tables: "*"
+      allowed_columns: "*"
+  sensitive_columns: {}

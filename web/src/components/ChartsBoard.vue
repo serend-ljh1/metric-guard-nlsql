@@ -3,6 +3,7 @@
 // 只消费后端 final.chart 现有结构，不改数据契约、不新增后端调用。
 import { ref, reactive, computed, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
 import { chartColors, theme as uiTheme } from '../theme'
+import { showToast } from '../toast'
 // ECharts 按需引入（此前 `import * as echarts` 全量打包 ~1.2MB）：
 // 只注册本组件实际用到的 图表（line/bar/pie）+ 组件（grid/tooltip/legend/graphic）。
 import * as echarts from 'echarts/core'
@@ -261,6 +262,7 @@ function exportChart(key, name) {
   a.href = url
   a.download = `metric-guard-${name}.png`
   a.click()
+  showToast('图表 PNG 已导出')
 }
 onMounted(() => { render(); window.addEventListener('resize', resizeAll) })
 onBeforeUnmount(() => { disposeAll(); window.removeEventListener('resize', resizeAll) })

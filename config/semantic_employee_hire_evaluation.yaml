@@ -1,0 +1,131 @@
+# ============================================================================
+# 第五个业务域语义层：Spider `employee_hire_evaluation`（公开基准库）
+# 用途：跨库外部基准的人力资源/门店域（员工、门店、雇佣、评估）
+# 说明：仅覆盖计数/分组/总额型单指标问法；排名、多聚合列、HAVING、INTERSECT
+#       等超纲句式显式拒答，避免"数值合理但语义错"的错答。
+# ============================================================================
+
+dimensions:
+  - {key: city, name: 城市, sql_fragment: "e.City"}
+  - {key: location, name: 门店位置, sql_fragment: "sh.Location"}
+  - {key: shop_name, name: 门店名, sql_fragment: "sh.Name"}
+
+filter_templates: {}
+filter_ops: {}
+metric_ops: {eq: "=", ne: "!=", lt: "<", lte: "<=", gt: ">", gte: ">=", between: "BETWEEN", in: "IN"}
+
+metrics:
+  - key: employees_count
+    name: 员工数
+    desc: 员工个数（COUNT(*)），可按城市分组
+    metric_expr: "COUNT(*)"
+    from_clause: "FROM employee e"
+    join_clause: ""
+    where_core: "1=1"
+    support_dims: [city]
+    support_filters: []
+    owner: 数据组-人力域
+    version: v1
+    additive: true
+
+  - key: shops_count
+    name: 门店数
+    desc: 门店个数（COUNT(*)），可按位置分组
+    metric_expr: "COUNT(*)"
+    from_clause: "FROM shop sh"
+    join_clause: ""
+    where_core: "1=1"
+    support_dims: [location]
+    support_filters: []
+    owner: 数据组-人力域
+    version: v1
+    additive: true
+
+  - key: shop_locations_count
+    name: 门店位置数
+    desc: 去重后的门店位置数（COUNT(DISTINCT Location)）
+    metric_expr: "COUNT(DISTINCT sh.Location)"
+    from_clause: "FROM shop sh"
+    join_clause: ""
+    where_core: "1=1"
+    support_dims: []
+    support_filters: []
+    owner: 数据组-人力域
+    version: v1
+    additive: false
+
+  - key: hiring_count
+    name: 雇佣记录数
+    desc: 各门店的雇佣人数（COUNT(*)），可按门店名分组
+    metric_expr: "COUNT(*)"
+    from_clause: "FROM hiring h"
+    join_clause: "JOIN shop sh ON sh.Shop_ID = h.Shop_ID"
+    where_core: "1=1"
+    support_dims: [shop_name]
+    support_filters: []
+    owner: 数据组-人力域
+    version: v1
+    additive: true
+
+  - key: bonus_total
+    name: 奖金总额
+    desc: 评估奖金合计（SUM(Bonus)）
+    metric_expr: "SUM(ev.Bonus)"
+    from_clause: "FROM evaluation ev"
+    join_clause: ""
+    where_core: "1=1"
+    support_dims: []
+    support_filters: []
+    owner: 数据组-人力域
+    version: v1
+    additive: true
+
+matcher_keywords:
+  metrics:
+    employees_count:
+      - "how many employees"
+      - "number of employees"
+      - "count the number of employees"
+    shops_count:
+      - "how many shops"
+      - "number of shops"
+    shop_locations_count:
+      - "different store locations"
+      - "distinct store locations"
+      - "number of distinct store locations"
+      - "how many different store locations"
+    hiring_count:
+      - "number of employees hired"
+      - "number of employees working"
+      - "how many employees are hired"
+      - "how many employees working"
+    bonus_total:
+      - "total bonus"
+      - "total amount of bonus"
+      - "sum of bonus"
+      - "total amount of all bonus"
+
+  dimensions:
+    city: ["each city", "for each city", "per city", "by city"]
+    location: ["each location", "for each location", "per location", "by location"]
+    shop_name: ["each shop", "for each shop", "per shop", "by shop"]
+
+  filter_values: {}
+
+  unsupported_patterns:
+    - pattern: "\\b(?:most|largest|greatest|highest|lowest|fewest|least|biggest|smallest|best|worst|top\\s+\\d+|maximum|minimum)\\b"
+      reason: "取最大/最小者（argmax）或排名语义：语义层只返回度量值"
+    - pattern: "\\b(?:above|below|more than|less than|greater than|fewer than)\\b"
+      reason: "与平均值/阈值的比较条件"
+    - pattern: "\\b(?:intersect|except|union)\\b"
+      reason: "集合运算（INTERSECT/EXCEPT/UNION）"
+
+permissions:
+  roles:
+    analyst:
+      allowed_tables: "*"
+      allowed_columns: "*"
+    admin:
+      allowed_tables: "*"
+      allowed_columns: "*"
+  sensitive_columns: {}

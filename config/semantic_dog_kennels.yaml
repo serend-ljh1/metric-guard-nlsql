@@ -1,0 +1,146 @@
+# ============================================================================
+# 第八个业务域语义层：Spider `dog_kennels`（公开基准库，非本项目自有数据）
+#
+# 用途：跨库外部基准的宠物寄养/诊疗域 —— 换域只加 YAML，不改引擎代码。
+# 覆盖：接受过治疗的犬只/专业人士计数、全体犬只与接受治疗犬只的平均年龄、
+#       最年长犬只年龄、最高收费金额；行级列举、argmax 实体、集合运算等拒答。
+#
+# 说明：本域用精确语义短语（如 "average age of the dogs who"）区分"接受过治疗"
+# 与"全体"两个口径，避免只按 "average age" 误把两个口径混成一个。
+# ============================================================================
+
+dimensions: []
+
+filter_templates: {}
+filter_ops: {}
+
+metric_ops:
+  eq: "="
+  ne: "!="
+  lt: "<"
+  lte: "<="
+  gt: ">"
+  gte: ">="
+  between: "BETWEEN"
+  in: "IN"
+
+metrics:
+  - key: avg_age_treated_dogs
+    name: 接受治疗犬只的平均年龄
+    desc: 接受过至少一次治疗的犬只平均年龄（AVG(age)）
+    metric_expr: "AVG(d.age)"
+    from_clause: "FROM Dogs d"
+    join_clause: ""
+    where_core: "d.dog_id IN (SELECT dog_id FROM Treatments)"
+    support_dims: []
+    support_filters: []
+    owner: 数据组-宠物域
+    version: v1
+    additive: false
+
+  - key: avg_age_all_dogs
+    name: 全体犬只的平均年龄
+    desc: 全部犬只的平均年龄（AVG(age)）
+    metric_expr: "AVG(d.age)"
+    from_clause: "FROM Dogs d"
+    join_clause: ""
+    where_core: "1=1"
+    support_dims: []
+    support_filters: []
+    owner: 数据组-宠物域
+    version: v1
+    additive: false
+
+  - key: treated_dogs_count
+    name: 接受治疗的犬只数
+    desc: 接受过治疗的去重犬只数（COUNT(DISTINCT dog_id)）
+    metric_expr: "COUNT(DISTINCT t.dog_id)"
+    from_clause: "FROM Treatments t"
+    join_clause: ""
+    where_core: "1=1"
+    support_dims: []
+    support_filters: []
+    owner: 数据组-宠物域
+    version: v1
+    additive: false
+
+  - key: treating_professionals_count
+    name: 治疗过犬只的专业人士数
+    desc: 执行过治疗的去重专业人士数（COUNT(DISTINCT professional_id)）
+    metric_expr: "COUNT(DISTINCT t.professional_id)"
+    from_clause: "FROM Treatments t"
+    join_clause: ""
+    where_core: "1=1"
+    support_dims: []
+    support_filters: []
+    owner: 数据组-宠物域
+    version: v1
+    additive: false
+
+  - key: oldest_dog_age
+    name: 最年长犬只年龄
+    desc: 犬只中的最大年龄（MAX(age)）
+    metric_expr: "MAX(d.age)"
+    from_clause: "FROM Dogs d"
+    join_clause: ""
+    where_core: "1=1"
+    support_dims: []
+    support_filters: []
+    owner: 数据组-宠物域
+    version: v1
+    additive: false
+
+  - key: max_charge_amount
+    name: 最高收费金额
+    desc: 收费类型中的最高金额（MAX(charge_amount)）
+    metric_expr: "MAX(c.charge_amount)"
+    from_clause: "FROM Charges c"
+    join_clause: ""
+    where_core: "1=1"
+    support_dims: []
+    support_filters: []
+    owner: 数据组-宠物域
+    version: v1
+    additive: false
+
+matcher_keywords:
+  metrics:
+    avg_age_treated_dogs:
+      - "average age of the dogs who have gone through any treatments"
+      - "average age of the dogs who went through treatments"
+    avg_age_all_dogs:
+      - "average age of all the dogs"
+      - "average age of all dogs"
+    treated_dogs_count:
+      - "how many dogs went through any treatments"
+      - "number of dogs that went through a treatment"
+    treating_professionals_count:
+      - "how many professionals have performed any treatment"
+      - "number of professionals who have ever treated dogs"
+    oldest_dog_age:
+      - "age of the oldest dog"
+    max_charge_amount:
+      - "how much does the most expensive charge type costs"
+      - "charge amount of the most expensive charge type"
+
+  dimensions: {}
+
+  # 注：不把裸 "most" 列入超纲（会误杀已登记口径的最高收费金额）；
+  # argmax 实体类问题（如最年长犬主、最贵收费类型名）因无指标匹配仍会拒答。
+  unsupported_patterns:
+    - pattern: "\\b(?:largest|greatest|highest|lowest|fewest|least|biggest|smallest|best|worst|youngest|top\\s+\\d+|maximum|minimum)\\b"
+      reason: "取最大/最小者（argmax）或排名语义：语义层只返回度量值"
+    - pattern: "\\bor\\b|\\bboth\\b|\\beither\\b"
+      reason: "析取/交集条件（OR / both / either）"
+    - pattern: "\\b(?:intersect|except|union)\\b"
+      reason: "集合运算（INTERSECT/EXCEPT/UNION）"
+
+permissions:
+  roles:
+    analyst:
+      allowed_tables: "*"
+      allowed_columns: "*"
+    admin:
+      allowed_tables: "*"
+      allowed_columns: "*"
+  sensitive_columns: {}

@@ -3,6 +3,8 @@
 // 用到的表、口径公式、口径负责人/版本、过滤条件、以及**实际执行的 SQL**。
 // 目的：让"结论从哪来"可复核，而不是只给一个结论（否则像个黑箱）。
 import { computed, ref } from 'vue'
+import { showToast } from '../toast'
+import { copyToClipboard } from '../clipboard'
 
 const props = defineProps({
   compile: { type: Object, default: () => ({}) },
@@ -14,21 +16,13 @@ const copied = ref(false)
 async function copySql() {
   const text = props.sql || ''
   if (!text) return
-  try {
-    if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(text)
-    else {
-      const ta = document.createElement('textarea')
-      ta.value = text
-      ta.style.position = 'fixed'
-      ta.style.opacity = '0'
-      document.body.appendChild(ta)
-      ta.select()
-      document.execCommand('copy')
-      ta.remove()
-    }
-    copied.value = true
-    setTimeout(() => { copied.value = false }, 1600)
-  } catch { /* 复制失败时静默，SQL 仍可直接选中 */ }
+  if (!(await copyToClipboard(text))) {
+    showToast('复制失败，请手动选择 SQL 文本')
+    return
+  }
+  copied.value = true
+  showToast('实际执行的 SQL 已复制')
+  setTimeout(() => { copied.value = false }, 1600)
 }
 
 const filterText = computed(() => {

@@ -1,0 +1,268 @@
+# ============================================================================
+# 第三个业务域语义层：Spider `car_1`（公开基准库，非本项目自有数据）
+#
+# 用途：跨库外部基准的第二/第三个域 —— 换域只加 YAML，不改引擎代码。
+# 数据：Spider dev 的 car_1 库（汽车厂商/车型/参数），gold SQL 由数据集定义。
+#
+# 设计纪律（与 world_1 一致）：
+#   1) 关键词是"指标语义短语"或明确的域内问法模式；命中不了的问法一律拒答，
+#      不靠猜；
+#   2) 支撑度/过滤词表显式声明：不支持的维度组合会被 fail-closed 拒绝；
+#   3) 取最大/最小实体（argmax）、OR/UNION、比较条件等超纲句式显式拒答，
+#      避免"数值看着合理但语义被翻转"的错答；
+#   4) 过滤取值域来自库自身的列（建层时取 DISTINCT），多词值整段匹配。
+# ============================================================================
+
+dimensions:
+  - {key: continent, name: 大洲, sql_fragment: "co.Continent"}
+  - {key: maker, name: 厂商, sql_fragment: "cm.FullName"}
+  - {key: cylinders, name: 气缸数, sql_fragment: "cd.Cylinders"}
+  - {key: year, name: 年份, sql_fragment: "cd.Year"}
+
+filter_templates:
+  country_name: "co.CountryName {op} {value}"
+  maker_fullname: "cm.FullName {op} {value}"
+  model: "cn.Model {op} {value}"
+  cylinders: "cd.Cylinders {op} {value}"
+  year: "cd.Year {op} {value}"
+  horsepower: "cd.Horsepower {op} {value}"
+
+filter_ops:
+  country_name: {eq: "=", ne: "!=", in: "IN", nin: "NOT IN"}
+  maker_fullname: {eq: "=", ne: "!=", in: "IN", nin: "NOT IN"}
+  model: {eq: "=", ne: "!=", in: "IN", nin: "NOT IN"}
+  cylinders: {eq: "=", ne: "!=", gt: ">", lt: "<", gte: ">=", lte: "<=", in: "IN", nin: "NOT IN"}
+  year: {eq: "=", ne: "!=", gt: ">", lt: "<", gte: ">=", lte: "<=", in: "IN", nin: "NOT IN"}
+  horsepower: {eq: "=", ne: "!=", gt: ">", lt: "<", gte: ">=", lte: "<=", in: "IN", nin: "NOT IN"}
+
+metric_ops:
+  eq: "="
+  ne: "!="
+  lt: "<"
+  lte: "<="
+  gt: ">"
+  gte: ">="
+  between: "BETWEEN"
+  in: "IN"
+
+metrics:
+  - key: continents_count
+    name: 大洲数
+    desc: 大洲个数（COUNT(*)）
+    metric_expr: "COUNT(*)"
+    from_clause: "FROM continents ct"
+    join_clause: ""
+    where_core: "1=1"
+    support_dims: []
+    support_filters: []
+    owner: 数据组-汽车域
+    version: v1
+    additive: true
+
+  - key: countries_count
+    name: 国家数
+    desc: 国家个数（COUNT(*)）
+    metric_expr: "COUNT(*)"
+    from_clause: "FROM countries co"
+    join_clause: ""
+    where_core: "1=1"
+    support_dims: []
+    support_filters: []
+    owner: 数据组-汽车域
+    version: v1
+    additive: true
+
+  - key: car_maker_count
+    name: 汽车厂商数
+    desc: 汽车厂商个数（COUNT(*)），可按国家过滤
+    metric_expr: "COUNT(*)"
+    from_clause: "FROM car_makers cm"
+    join_clause: "JOIN countries co ON co.CountryId = cm.Country"
+    where_core: "1=1"
+    support_dims: []
+    support_filters: [country_name]
+    owner: 数据组-汽车域
+    version: v1
+    additive: true
+
+  - key: model_count
+    name: 车型数
+    desc: 车型个数（COUNT(*)），可按国家 / 厂商过滤
+    metric_expr: "COUNT(*)"
+    from_clause: "FROM model_list ml"
+    join_clause: "JOIN car_makers cm ON cm.Id = ml.Maker JOIN countries co ON co.CountryId = cm.Country"
+    where_core: "1=1"
+    support_dims: []
+    support_filters: [country_name, maker_fullname]
+    owner: 数据组-汽车域
+    version: v1
+    additive: true
+
+  - key: mpg_avg
+    name: 平均每加仑里程
+    desc: 平均 MPG（AVG(MPG)），可按气缸数过滤
+    metric_expr: "AVG(cd.MPG)"
+    from_clause: "FROM cars_data cd"
+    join_clause: ""
+    where_core: "1=1"
+    support_dims: []
+    support_filters: [cylinders]
+    owner: 数据组-汽车域
+    version: v1
+    additive: false
+
+  - key: weight_min
+    name: 最小车重
+    desc: 车重最小值（MIN(Weight)），可按气缸数与年份过滤
+    metric_expr: "MIN(cd.Weight)"
+    from_clause: "FROM cars_data cd"
+    join_clause: ""
+    where_core: "1=1"
+    support_dims: []
+    support_filters: [cylinders, year]
+    owner: 数据组-汽车域
+    version: v1
+    additive: false
+
+  - key: weight_avg
+    name: 平均车重
+    desc: 平均车重（AVG(Weight)），可按年份分组
+    metric_expr: "AVG(cd.Weight)"
+    from_clause: "FROM cars_data cd"
+    join_clause: ""
+    where_core: "1=1"
+    support_dims: [year]
+    support_filters: []
+    owner: 数据组-汽车域
+    version: v1
+    additive: false
+
+  - key: displacement_avg
+    name: 平均排量
+    desc: 平均排量（AVG(Edispl)），可按车型过滤
+    metric_expr: "AVG(cd.Edispl)"
+    from_clause: "FROM cars_data cd"
+    join_clause: "JOIN car_names cn ON cn.MakeId = cd.Id"
+    where_core: "1=1"
+    support_dims: []
+    support_filters: [model]
+    owner: 数据组-汽车域
+    version: v1
+    additive: false
+
+  - key: accel_max
+    name: 最大加速度
+    desc: 最大加速度（MAX(Accelerate)），可按气缸数分组
+    metric_expr: "MAX(cd.Accelerate)"
+    from_clause: "FROM cars_data cd"
+    join_clause: ""
+    where_core: "1=1"
+    support_dims: [cylinders]
+    support_filters: []
+    owner: 数据组-汽车域
+    version: v1
+    additive: false
+
+  - key: car_count
+    name: 汽车数
+    desc: 汽车条数（COUNT(*)），可按马力/气缸数/年份过滤
+    metric_expr: "COUNT(*)"
+    from_clause: "FROM cars_data cd"
+    join_clause: ""
+    where_core: "1=1"
+    support_dims: []
+    support_filters: [horsepower, cylinders, year]
+    owner: 数据组-汽车域
+    version: v1
+    additive: true
+
+matcher_keywords:
+  metrics:
+    continents_count:
+      - "how many continents"
+      - "number of continents"
+    countries_count:
+      - "how many countries"
+      - "number of countries"
+    car_maker_count:
+      - "how many car makers"
+      - "number of car makers"
+      - "number of makers"
+      - "how many makers"
+    model_count:
+      - "how many car models"
+      - "number of car models"
+      - "count of the car models"
+      - "number of models produced in"
+    mpg_avg:
+      - "average miles per gallon"
+      - "average mpg"
+    weight_min:
+      - "smallest weight"
+      - "minimum weight"
+    weight_avg:
+      - "average weight"
+    displacement_avg:
+      - "average edispl"
+      - "average displacement"
+    accel_max:
+      - "maximum accelerate"
+      - "max accelerate"
+    car_count:
+      - "how many cars"
+      - "number of cars"
+      - "number of the cars"
+      - "count of cars"
+
+  dimensions:
+    continent: ["each continent", "each continents", "per continent", "by continent"]
+    maker: ["each maker", "each car maker", "per maker", "by each maker"]
+    cylinders: ["different number of cylinders", "different cylinders",
+                "per cylinder", "by cylinder", "each cylinder"]
+    year: ["each year", "per year", "for each year", "by year"]
+
+  # 过滤取值域：来自库自身列（建层时取 DISTINCT），不手抄字典。
+  filter_values:
+    # 顺序有意义：同一段文字同时是车型名与厂商名（如 volvo）时，取靠前者。
+    # displacement_avg 只支持 model 过滤，因此 model 必须排在 maker_fullname 之前。
+    model:
+      column: "car_names.Model"
+      aliases: {"volvos": "volvo"}
+    country_name:
+      column: "countries.CountryName"
+      aliases: {"united states": "usa"}
+    maker_fullname:
+      column: "car_makers.FullName"
+    cylinders:
+      column: "cars_data.Cylinders"
+    year:
+      column: "cars_data.Year"
+
+  # 行级数值比较（仅 horsepower）："horsepower more than 150"
+  numeric_filters:
+    horsepower:
+      cues:
+        gt: ["more than", "greater than", "over"]
+
+  # 域内超纲句式：显式拒答，避免"条件被忽略/次序被翻转"的错答。
+  unsupported_patterns:
+    - pattern: "\\b(?:most|largest|greatest|highest|lowest|fewest|least|shortest|longest|best|worst|top\\s+\\d+)\\b"
+      reason: "取最大/最小者（argmax）或排名语义：语义层只返回度量值"
+    - pattern: "\\b(?:larger|smaller|greater|less)\\s+\\w+\\s+than\\b"
+      reason: "数值比较条件（如 larger accelerate than）"
+    - pattern: "\\b(?:more than|greater than|over|above|less than|fewer than|under)\\s+\\d+\\s+cylinders\\b"
+      reason: "气缸数数值比较条件（该过滤类型未启用数值比较口径）"
+    - pattern: "\\b(?:before|after|since|until)\\s+(?:1[89]\\d\\d|20\\d\\d)\\b"
+      reason: "年份区间条件"
+    - pattern: "\\bor\\b|\\beither\\b|\\bboth\\b"
+      reason: "析取/交集条件（OR / both）"
+
+permissions:
+  roles:
+    analyst:
+      allowed_tables: "*"
+      allowed_columns: "*"
+    admin:
+      allowed_tables: "*"
+      allowed_columns: "*"
+  sensitive_columns: {}

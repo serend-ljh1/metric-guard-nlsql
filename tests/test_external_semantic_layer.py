@@ -156,6 +156,32 @@ def test_unknown_entity_skips_sentence_initial_word():
     assert r.matched is True
 
 
+def test_unknown_entity_accepts_multiword_value_and_labels():
+    """多词取值（整段）与通用标签词（Airport/City）不应被未知实体守卫误杀。"""
+    cfg = _cfg()
+    cfg.matcher_keywords["filter_values"]["continent"] = ["Asia", "North America"]
+    # 多词取值整段匹配：North America 是已登记取值
+    r = mm.match("How many countries are in North America?", cfg)
+    assert r.matched is True and r.metric_key == "country_count"
+    # 通用标签词由配置声明忽略；未登记的实体词仍必须被拒
+    cfg.matcher_keywords["unknown_entity_stopwords"] = ["city"]
+    cfg.matcher_keywords["filter_values"]["district"] = ["Gelderland"]
+    r2 = mm.match("How many people live in City Gelderland?", cfg)
+    assert r2.matched is True
+    r3 = mm.match("How many people live in City Atlantis?", cfg)
+    assert r3.matched is False and r3.method == "unknown_entity"
+
+
+def test_unknown_entity_ignores_quotes_around_registered_value():
+    """已登记取值被引号包住（'PPT' / 'Summer Show'）不算未知实体。"""
+    cfg = _cfg()
+    cfg.matcher_keywords["filter_values"]["language"] = ["PPT", "Summer Show"]
+    r = mm.match("How many countries use language 'PPT'?", cfg)
+    assert r.matched is True and r.metric_key == "country_count"
+    r2 = mm.match("How many countries use language 'Summer Show'?", cfg)
+    assert r2.matched is True and r2.metric_key == "country_count"
+
+
 # ---------------------------------------------------------------- 事实表消歧
 
 def test_metric_disambiguated_by_filter_fact_table():

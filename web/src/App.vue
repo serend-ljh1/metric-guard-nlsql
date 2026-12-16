@@ -1,5 +1,5 @@
 <script setup>
-import { computed, defineAsyncComponent, ref, onMounted } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import AgentPanel from './components/AgentPanel.vue'
 import AuthGate from './components/AuthGate.vue'
 import ChartsBoard from './components/ChartsBoard.vue'
@@ -18,13 +18,18 @@ import { reduceAgents, lastError } from './sse'
 import { downloadShareCard } from './shareCard'
 import { authUser, authHeaders, fetchMe, logout, logoutAll } from './auth'
 import { theme, toggleTheme } from './theme'
+import { showToast, toastMsg } from './toast'
+import { copyToClipboard } from './clipboard'
+import { buildHash, parseHash } from './urlState'
 
 // 认证门：登录/注册独立成页，只有拿到身份（或显式选访客）才进入控制台。
 const entered = ref(false)
 function onEntered() { entered.value = true; error.value = '' }
 
-// ---- 顶部视图切换：分析台 / 治理看板 / 指标中心 / 我的工作台 / 系统管理（admin） ----
-const view = ref('analyze')
+// 初始 URL hash（#/view?q=...）：刷新/分享链接保留当前页签与问题
+const initialUrl = parseHash(typeof window !== 'undefined' ? window.location.hash : '')
+// ---- 顶部视图切换：分析台 / 治理 / 指标中心 / 工作台 / 系统管理（admin） ----
+const view = ref(initialUrl.view || 'analyze')
 
 // 收藏"复跑"：把收藏的问题回填到分析台并切过去（收藏若不指回分析，就只是文本摆设）
 function onReuse(q) { question.value = q; view.value = 'analyze' }
@@ -82,6 +87,7 @@ async function downloadCsv() {
     a.remove()
     URL.revokeObjectURL(a.href)
     syncMsg.value = `已下载 ${r.headers.get('X-Result-Rows') || 0} 行 CSV`
+    showToast('CSV 已下载')
   } catch (e) {
     syncMsg.value = e.message || String(e)
   }
@@ -93,6 +99,17 @@ onMounted(async () => {
   // 本地已有有效会话或静态凭据 → 直接进入；否则交给 AuthGate 选择登录/注册/访客。
   const src = authUser.value && authUser.value.source
   if (src === 'session' || src === 'static') entered.value = true
+  if (view.value === 'admin' && !(authUser.value && authUser.value.role === 'admin')) {
+    view.value = 'analyze'
+  }
+  window.addEventListener('hashchange', syncFromHash)
+  document.addEventListener('mousedown', onDocPointer)
+  document.addEventListener('keydown', onDocKey)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('hashchange', syncFromHash)
+  document.removeEventListener('mousedown', onDocPointer)
+  document.removeEventListener('keydown', onDocKey)
 })
 
 function identityText() {
@@ -104,6 +121,7 @@ function identityText() {
 }
 
 async function doLogout() {
+  userOpen.value = false
   await logout()
   await fetchMe()
   entered.value = false
@@ -112,6 +130,7 @@ async function doLogout() {
 
 // 登出所有设备：撤销该用户名下全部会话（含本次）；失败也清本地状态回到登录页
 async function doLogoutAll() {
+  userOpen.value = false
   try { await logoutAll() } catch (e) { error.value = e.message || String(e) }
   await fetchMe()
   entered.value = false
@@ -119,7 +138,7 @@ async function doLogoutAll() {
 }
 
 // ---- 提问输入 ----
-const question = ref('2018年6月 GMV 为什么比上月跌？')
+const question = ref(initialUrl.question || '2018年6月 GMV 为什么比上月跌？')
 const running = ref(false)
 const error = ref('')
 // 会话级 Agent 记忆：页面上持有一个 session_id，跨轮复用后端的工作记忆
@@ -131,6 +150,50 @@ function onPaletteClose(arg) {
   else paletteOpen.value = false
 }
 function onPaletteQuestion(q) { question.value = q; view.value = 'analyze' }
+function onPaletteTab(v) {
+  if (v === 'admin' && !(authUser.value && authUser.value.role === 'admin')) {
+    showToast('系统管理仅管理员可见')
+    return
+  }
+  view.value = v
+}
+
+// ---- URL hash 与页签/问题双向同步（刷新不丢状态） ----
+function syncFromHash() {
+  const st = parseHash(window.location.hash)
+  const nextView = st.view || 'analyze'
+  if (nextView === 'admin' && !(authUser.value && authUser.value.role === 'admin')) {
+    view.value = 'analyze'
+  } else {
+    view.value = nextView
+  }
+  if (st.question && st.question !== question.value) question.value = st.question
+}
+watch([view, question], () => {
+  if (typeof window === 'undefined') return
+  const next = buildHash(view.value, question.value)
+  if (window.location.hash !== next) window.history.replaceState(null, '', next)
+})
+
+// ---- 顶栏账号菜单：点击外部/Esc 关闭，打开时把焦点移到首个操作；关闭可还原焦点 ----
+const userOpen = ref(false)
+const userPopEl = ref(null)
+const userBtnEl = ref(null)
+function toggleUserMenu() {
+  userOpen.value = !userOpen.value
+  if (userOpen.value) nextTick(() => userPopEl.value?.querySelector('button')?.focus())
+}
+function closeUserMenu(refocus = false) {
+  if (!userOpen.value) return
+  userOpen.value = false
+  if (refocus) userBtnEl.value?.focus()
+}
+function onDocPointer(e) {
+  if (userOpen.value && userPopEl.value && !userPopEl.value.contains(e.target)) userOpen.value = false
+}
+function onDocKey(e) {
+  if (e.key === 'Escape' && userOpen.value) { e.preventDefault(); closeUserMenu(true) }
+}
 function onDrillReuse(d) {
   question.value = d.path_desc ? `沿 ${d.path_desc} 继续下钻` : '继续下钻'
   view.value = 'analyze'
@@ -177,23 +240,20 @@ function avatarText() {
 async function copyText(text, key) {
   const s = String(text || '')
   if (!s) return
-  try {
-    if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(s)
-    else {
-      const ta = document.createElement('textarea')
-      ta.value = s
-      ta.style.position = 'fixed'
-      ta.style.opacity = '0'
-      document.body.appendChild(ta)
-      ta.select()
-      document.execCommand('copy')
-      ta.remove()
-    }
-    copied.value = key
-    setTimeout(() => { if (copied.value === key) copied.value = '' }, 1600)
-  } catch {
-    error.value = '复制失败，请手动选择文本复制'
+  const ok = await copyToClipboard(s)
+  if (!ok) {
+    showToast('复制失败，请手动选择文本')
+    return
   }
+  copied.value = key
+  showToast(key === 'report' ? '报告 Markdown 已复制' : '诊断结论已复制')
+  setTimeout(() => { if (copied.value === key) copied.value = '' }, 1600)
+}
+
+function shareCard() {
+  if (!final.value?.chart) return
+  downloadShareCard(final.value)
+  showToast('分享图卡 PNG 已导出')
 }
 
 const SAMPLE = [
@@ -205,8 +265,21 @@ const SAMPLE = [
 
 function useSample(q) { question.value = q }
 
+let abortCtrl = null
+function stopAnalysis() {
+  if (abortCtrl) abortCtrl.abort()
+}
+function retryAnalysis() {
+  if (running.value || !question.value.trim()) return
+  runAnalysis()
+}
+
 async function runAnalysis(confirmId) {
   if (!question.value.trim()) return
+  // 新请求先中止上一轮未结束的流（避免两个 SSE 同时往页面写事件）
+  if (abortCtrl) abortCtrl.abort()
+  const ctrl = new AbortController()
+  abortCtrl = ctrl
   running.value = true
   streaming.value = true
   error.value = ''
@@ -224,6 +297,7 @@ async function runAnalysis(confirmId) {
       method: 'POST',
       headers: authHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify(body),
+      signal: ctrl.signal,
     })
     if (!resp.ok || !resp.body) throw new Error('流式请求失败 HTTP ' + resp.status)
 
@@ -237,6 +311,7 @@ async function runAnalysis(confirmId) {
     for (;;) {
       const { done, value } = await reader.read()
       if (done) break
+      if (ctrl.signal.aborted) break
       buf += decoder.decode(value, { stream: true })
       let idx
       while ((idx = buf.indexOf('\n\n')) >= 0) {
@@ -256,6 +331,11 @@ async function runAnalysis(confirmId) {
       const le = lastError(events.value)
       if (le) error.value = le
     }
+    if (ctrl.signal.aborted) return
+    if (!lastDone) {
+      // 流正常关闭却没收到 done：属于连接被网关/网络提前中断，不能装作"没有结果"
+      throw new Error('连接已中断，未收到完成事件')
+    }
     final.value = lastDone
     memRefresh.value += 1
     // 口径待确认：回显 proposed 口径 + 候选，供用户确认/改选后重跑
@@ -264,8 +344,13 @@ async function runAnalysis(confirmId) {
       selectedMetric.value = lastDone.proposed?.metric || ''
     }
   } catch (e) {
-    error.value = e.message || String(e)
+    if (ctrl.signal.aborted || e?.name === 'AbortError') {
+      error.value = '已停止本轮分析（已到达的中间产物保留可查）'
+    } else {
+      error.value = e.message || String(e)
+    }
   } finally {
+    if (abortCtrl === ctrl) abortCtrl = null
     streaming.value = false
     running.value = false
   }
@@ -310,7 +395,7 @@ async function exportReport() {
     if (!resp.ok || !body.ok) throw new Error(body.detail || body.reject || ('导出报告失败 HTTP ' + resp.status))
     reportMd.value = body.markdown || body.report || ''
     reportOpen.value = true
-    await downloadWord()
+    if (await downloadWord()) showToast('报告已生成，Markdown 预览与 Word 下载完成')
   } catch (e) {
     error.value = e.message || String(e)
   } finally {
@@ -326,7 +411,7 @@ async function downloadWord() {
     headers: authHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify({ question: question.value, role: 'analyst', final: final.value }),
   })
-  if (!resp.ok) { error.value = '下载 Word 失败 HTTP ' + resp.status; return }
+  if (!resp.ok) { error.value = '下载 Word 失败 HTTP ' + resp.status; return false }
   const blob = await resp.blob()
   const cd = resp.headers.get('Content-Disposition') || ''
   const m = /filename="?([^"]+)"?/.exec(cd)
@@ -339,6 +424,7 @@ async function downloadWord() {
   a.click()
   a.remove()
   URL.revokeObjectURL(url)
+  return true
 }
 </script>
 
@@ -346,7 +432,7 @@ async function downloadWord() {
   <AuthGate v-if="!entered" @entered="onEntered" />
   <template v-else>
   <CommandPalette :open="paletteOpen" @close="onPaletteClose"
-                  @question="onPaletteQuestion" @tab="v => view = v" />
+                  @question="onPaletteQuestion" @tab="onPaletteTab" />
 
   <header class="topbar">
     <div class="topbar-in">
@@ -375,21 +461,25 @@ async function downloadWord() {
                 :title="theme === 'dark' ? '切换到纸墨浅色' : '切换到曜石深色'"
                 :aria-label="theme === 'dark' ? '切换到纸墨浅色' : '切换到曜石深色'"
                 @click="toggleTheme()">{{ theme === 'dark' ? '☀' : '☾' }}</button>
-        <details class="user-pop">
-          <summary title="账号与登录状态">
+        <div ref="userPopEl" class="user-pop">
+          <button ref="userBtnEl" class="user-btn" type="button" title="账号与登录状态"
+                  aria-haspopup="menu" :aria-expanded="userOpen" @click="toggleUserMenu()">
             <span class="avatar">{{ avatarText() }}</span>
             <span class="who">{{ identityText() }}</span>
             <span class="caret">▾</span>
-          </summary>
-          <div class="user-panel">
+          </button>
+          <div v-if="userOpen" class="user-panel" role="menu" aria-label="账号菜单"
+               @keydown.esc.stop.prevent="closeUserMenu(true)">
             <span class="kicker">Account</span>
             <p class="user-name">{{ identityText() }}</p>
+            <p v-if="!(authUser && (authUser.source === 'session' || authUser.source === 'static'))"
+               class="user-hint">当前是访客 / 演示身份；登录后可退出或管理会话。</p>
             <button v-if="authUser && (authUser.source === 'session' || authUser.source === 'static')"
-                    type="button" @click="doLogout()">退出登录</button>
+                    type="button" role="menuitem" @click="doLogout()">退出登录</button>
             <button v-if="authUser && authUser.source === 'session'"
-                    type="button" @click="doLogoutAll()">登出所有设备</button>
+                    type="button" role="menuitem" @click="doLogoutAll()">登出所有设备</button>
           </div>
-        </details>
+        </div>
       </div>
     </div>
   </header>
@@ -416,11 +506,17 @@ async function downloadWord() {
         <div class="input-row">
           <input v-model="question" class="q" maxlength="120"
                  placeholder="例如：2018年6月 GMV 为什么比上月跌？" @keyup.enter="runAnalysis()" />
+          <button v-if="running" class="stop" type="button"
+                  title="中止本轮分析（保留已到达的中间产物）" @click="stopAnalysis()">■ 停止</button>
           <button class="run" :disabled="running" @click="runAnalysis()">
             <span>{{ running ? '分析中…' : '开始分析' }}</span><i>→</i>
           </button>
         </div>
-        <p v-if="error" class="err">⚠ {{ error }}</p>
+        <div v-if="error" class="err-row">
+          <span class="err">⚠ {{ error }}</span>
+          <button class="mini" type="button" :disabled="running || !question.trim()"
+                  @click="retryAnalysis()">重试</button>
+        </div>
         <div class="samples">
           <button v-for="s in SAMPLE" :key="s" class="chip" type="button" @click="useSample(s)">{{ s }}</button>
         </div>
@@ -463,7 +559,7 @@ async function downloadWord() {
       <div class="report-bar">
         <span class="hint">本次分析可一键导出为可交付报告（结论 / 依据 / 决策闭环 / 复现 SQL）。</span>
         <span class="share-ops">
-          <button class="ghost" :disabled="!final?.chart" @click="downloadShareCard(final)">↓ 分享图卡 PNG</button>
+          <button class="ghost" :disabled="!final?.chart" @click="shareCard()">↓ 分享图卡 PNG</button>
           <button class="export" :disabled="reportBusy" @click="exportReport()">
             {{ reportBusy ? '正在生成报告…' : '↓ 导出分析报告' }}
           </button>
@@ -589,6 +685,9 @@ async function downloadWord() {
       <span>六 Agent 协作编排 · 决策闭环写入 HITL</span>
     </footer>
   </main>
+  <transition name="toast">
+    <div v-if="toastMsg" class="toast" role="status" aria-live="polite">{{ toastMsg }}</div>
+  </transition>
   </template>
 </template>
 
@@ -637,11 +736,11 @@ async function downloadWord() {
               background: var(--surface-muted); }
 
 .user-pop { position: relative; }
-.user-pop summary { list-style: none; display: flex; align-items: center; gap: 8px; height: 34px;
-                    padding: 0 10px 0 5px; border: 1px solid var(--border); border-radius: 999px;
-                    background: var(--surface); cursor: pointer; }
-.user-pop summary::-webkit-details-marker { display: none; }
-.user-pop summary:hover { border-color: var(--border-strong); }
+.user-btn { display: flex; align-items: center; gap: 8px; height: 34px;
+            padding: 0 10px 0 5px; border: 1px solid var(--border); border-radius: 999px;
+            background: var(--surface); cursor: pointer; color: var(--text); }
+.user-btn:hover, .user-btn[aria-expanded='true'] { border-color: var(--border-strong); }
+.user-btn[aria-expanded='true'] { box-shadow: 0 0 0 3px rgba(var(--brand-rgb), .1); }
 .avatar { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center;
           background: var(--brand); color: var(--on-brand); font-family: var(--serif);
           font-size: 12px; font-weight: 700; }
@@ -652,6 +751,7 @@ async function downloadWord() {
               background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
               padding: 13px; box-shadow: var(--shadow-lg); display: flex; flex-direction: column; gap: 8px; }
 .user-name { margin: 0 0 2px; font-size: 12.5px; color: var(--text); word-break: break-all; }
+.user-hint { margin: 0; font-size: 11px; line-height: 1.6; color: var(--text-muted); }
 .user-panel button { border: 1px solid var(--border); background: var(--surface-muted); color: var(--text);
                      border-radius: 8px; padding: 8px 10px; font-size: 12px; text-align: left; }
 .user-panel button:hover { border-color: var(--brand); color: var(--brand-2); }
@@ -694,6 +794,10 @@ async function downloadWord() {
 :root[data-theme='dark'] .run:hover:not(:disabled) { filter: brightness(1.08); }
 .run:disabled { opacity: .55; cursor: not-allowed; }
 .run i { font-style: normal; font-family: var(--mono); }
+.stop { padding: 0 14px; border-radius: 11px; border: 1px solid var(--border);
+        background: var(--surface); color: var(--text); font-size: 12.5px; font-weight: 600;
+        white-space: nowrap; transition: border-color .15s, color .15s, background .15s; }
+.stop:hover { border-color: var(--danger); color: var(--danger); background: var(--danger-soft); }
 
 .samples { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 13px; }
 .chip { border: 1px solid var(--border); background: var(--surface-muted); color: var(--text-muted);
@@ -707,6 +811,9 @@ async function downloadWord() {
 .err { color: var(--danger); font-size: 13px; margin: 12px 0 0; padding: 9px 12px;
        border-left: 2px solid var(--danger); background: var(--danger-soft);
        border-radius: 0 8px 8px 0; }
+.err-row { display: flex; align-items: flex-start; gap: 10px; margin-top: 12px; }
+.err-row .err { margin: 0; flex: 1; min-width: 0; word-break: break-word; }
+.err-row .mini { flex: none; margin-top: 2px; padding: 6px 10px; font-size: 11px; }
 
 /* ---------- 结果区 ---------- */
 .results { margin-top: 6px; display: flex; flex-direction: column; gap: 16px; }
@@ -811,6 +918,13 @@ async function downloadWord() {
         color: var(--text-muted); font-family: var(--mono); font-size: 10px; letter-spacing: .06em; }
 
 /* ---------- 响应式 ---------- */
+.toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 120;
+         max-width: min(86vw, 440px); padding: 10px 16px; border-radius: 10px;
+         background: var(--text); color: var(--surface); font-size: 12.5px; font-weight: 600;
+         box-shadow: var(--shadow-lg); border: 1px solid var(--border-strong); text-align: center; }
+.toast-enter-active, .toast-leave-active { transition: opacity .18s ease, transform .18s ease; }
+.toast-enter-from, .toast-leave-to { opacity: 0; transform: translate(-50%, 8px); }
+
 @media (max-width: 980px) {
   .ask { grid-template-columns: 1fr; gap: 18px; }
   .ask-intro h1 { font-size: 32px; }
@@ -826,7 +940,8 @@ async function downloadWord() {
   .op-label { display: none; }
   .op-btn.search kbd { display: none; }
   .input-row { flex-direction: column; }
-  .run { padding: 13px 18px; }
+  .run, .stop { padding: 12px 18px; }
+  .user-panel { right: -8px; }
   .report-bar { flex-direction: column; align-items: flex-start; }
   .share-ops { width: 100%; flex-wrap: wrap; }
   .evidence { padding: 14px 18px 16px; grid-template-columns: 1fr; }

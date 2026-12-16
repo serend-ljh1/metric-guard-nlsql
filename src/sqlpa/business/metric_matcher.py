@@ -500,15 +500,31 @@ def _unknown_entity(question: str, cfg: BusinessConfig) -> str:
         for _kw in _kws or []:
             for _t in re.findall(r"[\w'\-]+", str(_kw).lower()):
                 known.add(_t)
+    # 多词取值（如 "American Motor Company" / "United Airlines"）：整段短语必须能匹配，
+    # 只检查单个 token 会把由普通词组成的多词实体误判成未知专有名词。
+    stop = {str(x).strip().lower()
+            for x in ((cfg.matcher_keywords or {}).get("unknown_entity_stopwords") or [])}
     # 首字母大写的词组（含 "of/the" 之类的连接词，避免把 "Central Africa" 切碎）
     for m in re.finditer(r"[A-Z][\w'\-]*(?:\s+(?:of\s+|the\s+|and\s+)?[A-Z][\w'\-]*)*", question or ""):
         span = m.group(0)
         if m.start() == 0:
             continue                     # 句首大写词（What/How/Give/Find…）不算专有名词
-        toks = [t.lower() for t in re.findall(r"[\w'\-]+", span)]
+        # 句子边界后的首词也不算专有名词（多句题面 `...? List ...` 的 List/Only 等）
+        _pre = (question or "")[:m.start()].rstrip()
+        if _pre and _pre[-1] in ".?!":
+            continue
+        # 引号/标点紧贴专有名词时（如 `'PPT'`、`'Summer Show'`）不能把尾随引号算进 token，
+        # 否则已登记取值会被误判为"未知实体"。内部撇号/连字符（O'Brien / Anti-X）保留。
+        toks = [t.strip("'\"-") for t in re.findall(r"[\w'\-]+", span)]
+        toks = [t.lower() for t in toks if t]
         if not toks:
             continue
-        if any(t in known for t in toks):
+        kept = [t for t in toks if t not in stop]   # 诸如 Airport/City/Airline 的通用标签
+        if not kept:
+            continue
+        if " ".join(toks) in known:
+            continue                     # 整段就是已登记取值（多词实体）
+        if any(t in known for t in kept):
             continue                     # 词组的任一部分认识 → 视为已识别
         return span
     return ""

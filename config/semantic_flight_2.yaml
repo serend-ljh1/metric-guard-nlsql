@@ -1,0 +1,149 @@
+# ============================================================================
+# 第四个业务域语义层：Spider `flight_2`（公开基准库，非本项目自有数据）
+#
+# 用途：跨库外部基准的民航域 —— 换域只加 YAML，不改引擎代码。
+# 覆盖：航司/机场/航班计数、按国家/出发/到达/航司过滤的航班计数；
+#       行级列举、argmax、HAVING、UNION/INTERSECT 等句式显式拒答。
+#
+# 注意：airports.City 在库里带尾随空格（如 `Aberdeen `），filter_value_aliases
+# 显式把问句里的 `aberdeen` 映射到库内原值 —— 否则过滤会静默丢失、范围被放大。
+# ============================================================================
+
+dimensions: []
+
+filter_templates:
+  airline_country: "al.Country {op} {value}"
+  airline_name: "al.Airline {op} {value}"
+  source_airport: "fl.SourceAirport {op} {value}"
+  dest_airport: "fl.DestAirport {op} {value}"
+  source_city: "src.City {op} {value}"
+  dest_city: "dst.City {op} {value}"
+
+filter_ops:
+  airline_country: {eq: "=", ne: "!=", in: "IN", nin: "NOT IN"}
+  airline_name: {eq: "=", ne: "!=", in: "IN", nin: "NOT IN"}
+  source_airport: {eq: "=", ne: "!=", in: "IN", nin: "NOT IN"}
+  dest_airport: {eq: "=", ne: "!=", in: "IN", nin: "NOT IN"}
+  source_city: {eq: "=", ne: "!=", in: "IN", nin: "NOT IN"}
+  dest_city: {eq: "=", ne: "!=", in: "IN", nin: "NOT IN"}
+
+metric_ops:
+  eq: "="
+  ne: "!="
+  lt: "<"
+  lte: "<="
+  gt: ">"
+  gte: ">="
+  between: "BETWEEN"
+  in: "IN"
+
+metrics:
+  - key: airlines_count
+    name: 航司数
+    desc: 航空公司个数（COUNT(*)），可按航司国家过滤
+    metric_expr: "COUNT(*)"
+    from_clause: "FROM airlines al"
+    join_clause: ""
+    where_core: "1=1"
+    support_dims: []
+    support_filters: [airline_country]
+    owner: 数据组-民航域
+    version: v1
+    additive: true
+
+  - key: airports_count
+    name: 机场数
+    desc: 机场个数（COUNT(*)）
+    metric_expr: "COUNT(*)"
+    from_clause: "FROM airports ap"
+    join_clause: ""
+    where_core: "1=1"
+    support_dims: []
+    support_filters: []
+    owner: 数据组-民航域
+    version: v1
+    additive: true
+
+  - key: flights_count
+    name: 航班数
+    desc: 航班总数（COUNT(*)）
+    metric_expr: "COUNT(*)"
+    from_clause: "FROM flights fl"
+    join_clause: ""
+    where_core: "1=1"
+    support_dims: []
+    support_filters: []
+    owner: 数据组-民航域
+    version: v1
+    additive: true
+
+  - key: flights_by_airline_count
+    name: 指定航司航班数
+    desc: 指定航空公司的航班数（COUNT(*)）
+    metric_expr: "COUNT(*)"
+    from_clause: "FROM flights fl"
+    join_clause: "JOIN airlines al ON al.uid = fl.Airline"
+    where_core: "1=1"
+    support_dims: []
+    support_filters: [airline_name]
+    owner: 数据组-民航域
+    version: v1
+    additive: true
+
+
+matcher_keywords:
+  metrics:
+    airlines_count:
+      - "how many airlines"
+      - "number of airlines"
+      - "total number of airlines"
+    airports_count:
+      - "how many airports"
+      - "return the number of airports"
+      - "number of airports"
+    flights_count:
+      - "how many flights do we have"
+      - "return the number of flights"
+      - "total number of flights"
+    flights_by_airline_count:
+      - "how many flights does airline"
+      - "number of jetblue airways flights"
+
+  dimensions: {}
+
+  filter_values:
+    airline_country:
+      column: "airlines.Country"
+    airline_name:
+      column: "airlines.Airline"
+    source_airport:
+      column: "flights.SourceAirport"
+    dest_airport:
+      column: "flights.DestAirport"
+    source_city:
+      column: "airports.City"
+      aliases: {"aberdeen": "Aberdeen ", "ashley": "Ashley ", "abilene": "Abilene "}
+    dest_city:
+      column: "airports.City"
+      aliases: {"aberdeen": "Aberdeen ", "ashley": "Ashley ", "abilene": "Abilene "}
+
+  # 通用标签词（Airport/City/Airline）不是实体值，未知实体守卫不应误杀
+  unknown_entity_stopwords: ["airport", "city", "airline", "airways"]
+
+  unsupported_patterns:
+    - pattern: "\\b(?:most|largest|greatest|highest|fewest|least|smallest|lowest|top\\s+\\d+|maximum|minimum)\\b"
+      reason: "取最大/最小者（argmax）或排名语义：语义层只返回度量值"
+    - pattern: "\\bboth\\b|\\beither\\b|\\bor\\b"
+      reason: "析取/交集条件（OR / both / either）"
+    - pattern: "\\b(?:intersect|except|union)\\b"
+      reason: "集合运算（INTERSECT/EXCEPT/UNION）"
+
+permissions:
+  roles:
+    analyst:
+      allowed_tables: "*"
+      allowed_columns: "*"
+    admin:
+      allowed_tables: "*"
+      allowed_columns: "*"
+  sensitive_columns: {}
