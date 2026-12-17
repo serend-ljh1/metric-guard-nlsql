@@ -28,13 +28,13 @@ router = APIRouter()
 class LoginIn(BaseModel):
     """登录入参：用户名 + 口令。"""
     username: str = Field(..., description="用户名（users 表）")
-    password: str = Field(..., description="口令")
+    password: str = Field(..., description="密码")
 
 
 class RegisterIn(BaseModel):
     """自助注册入参：只能拿到 analyst 角色，admin 仍只能由 bootstrap / admin 建号。"""
     username: str = Field(..., description="用户名（2~32 位字母/数字/点/下划线/连字符）")
-    password: str = Field(..., description="口令（≥8 位且同时含字母与数字）")
+    password: str = Field(..., description="密码（≥8 位且同时含字母与数字）")
 
 
 def _auth_audit(action: str, username: str, role: str) -> None:
@@ -119,7 +119,7 @@ def api_auth_login(body: LoginIn):
     if not role:
         _login_record_fail(username)
         _auth_audit("login_failed", username, "")
-        raise HTTPException(status_code=401, detail="用户名或口令不正确")
+        raise HTTPException(status_code=401, detail="用户名或密码不正确")
     _login_clear_fail(username)
     sess = storage.create_session(username, role)
     _auth_audit("login", username, role)
@@ -216,9 +216,9 @@ def _admin_ident(x_api_token: Optional[str]) -> Dict[str, str]:
 def _check_password(pwd: str) -> Optional[str]:
     """最小口令策略：长度 ≥8 且同时含字母与数字（环境 bootstrap 口令不受此约束）。"""
     if len(pwd) < 8:
-        return "口令至少 8 位"
+        return "密码至少 8 位"
     if not re.search(r"[A-Za-z]", pwd) or not re.search(r"\d", pwd):
-        return "口令须同时包含字母和数字"
+        return "密码须同时包含字母和数字"
     return None
 
 

@@ -391,10 +391,12 @@ def _node_executor_reject(state):
 
 def _node_attribution(state):
     ctx = state["_ctx"]
+    # role 必须传进归因链：行级权限（RLS-lite）在归因的每条查询上同样生效，
+    # 不能出现"主导数查被收紧、归因拆解却查全量"的双口径。
     attribution_res = _attribution_chain(ctx["cfg"], ctx["db_path"], state["routing"]["res"],
                                          state["routing"], ctx["llm"], ctx["question"], ctx["emit"],
                                          ctx["hitl_path"], ctx["alert_threshold_pct"],
-                                         ctx["dims_override"], ctx["memory"])
+                                         ctx["dims_override"], ctx["memory"], ctx["role"])
     return {"attribution_res": attribution_res}
 
 
@@ -620,7 +622,32 @@ def _executor(cfg: BusinessConfig, sb, db_path: str, res, routing: Dict,
                 "conclusion": f"该问题当前无法用已认证口径回答：{reason}",
                 "route": "analyze", "certified": False}
     final_sql = cq.sql
-    # ---- 护栏1：表列权限（执行之前，与 service.answer 同序）----
+    # ---- 护栏1：公式校验（与取数链 service.answer 同一套「结果列结构绑定」）----
+    # 分析链不能成为绕过口径护栏的第二入口：口径列必须与配置表达式逐字等价；
+    # 多指标时逐列校验（不能只验第一列就放行整条 SQL）。
+    from sqlpa.business.metric_guard import verify_formula
+    _multi_exprs = getattr(cq, "metric_exprs", None) or {}
+    if _multi_exprs:
+        issues: List[str] = []
+        for _k, _expr in _multi_exprs.items():
+            issues += verify_formula(final_sql, _expr, _k)
+    else:
+        issues = verify_formula(final_sql, cq.metric_expr, getattr(cq, "metric_key", ""))
+    if issues:
+        reason = "; ".join(issues)
+        append_audit(AuditRecord(username=username, user_role=role, user_input=question,
+                                 matched_metric=routing["metric"], generated_sql=final_sql,
+                                 is_success=False, reject_reason=reason,
+                                 mode="metric", certified=False, supervisor="analyze"))
+        try:
+            from sqlpa.business.hitl import enqueue
+            enqueue(question, routing["metric"], final_sql, reason, role=role)
+        except Exception:  # noqa: BLE001 —— 工单登记失败不改变拒绝结论
+            pass
+        return {"ok": False, "metric": routing["metric"], "sql": final_sql,
+                "reject": reason, "route": "analyze", "certified": False,
+                "conclusion": f"本次分析未执行：{reason}"}
+    # ---- 护栏2：表列权限（执行之前，与 service.answer 同序）----
     unauth = check_access(role, cfg.permissions, final_sql, schema=schema)
     if unauth:
         reason = "权限: " + "; ".join(unauth)
@@ -665,12 +692,17 @@ def _attribution_chain(cfg: BusinessConfig, db_path: str, res, routing: Dict, ll
                        question: str, _emit: "_Emitter", hitl_path,
                        alert_threshold_pct: float,
                        dims_override: Optional[List[str]],
-                       memory: Optional[Dict] = None) -> Dict:
+                       memory: Optional[Dict] = None,
+                       role: str = "analyst") -> Dict:
     """AttributionAgent：analyze → decide_drill → factorize / drill，产出归因/下钻/因子。
 
     会话记忆：若本轮是「那 SP 呢 / 继续下钻」式追问且上轮存了 last_drill，
     则**沿上轮主因续下钻**，把定位过程接起来；否则从零开始分析。
+    role → 行级权限（RLS-lite）：与 ExecutorAgent 同源的行级过滤谓词会注入归因链的
+    每一条查询（analyze / drill / factorize / 显著性 / 规划算子），不会绕过权限看全量。
     """
+    from sqlpa.business.permissions import row_filter_clauses
+    row_filters = row_filter_clauses(role, cfg.permissions)
     _emit.agent_start("AttributionAgent", "波动归因",
                       f"对指标「{routing['metric_name']}」做按维度拆解与主因定位")
     time_spec = routing["time_spec"]
@@ -707,7 +739,7 @@ def _attribution_chain(cfg: BusinessConfig, db_path: str, res, routing: Dict, ll
                       for d in candidate_pool if d not in dims], gate=None)
         att = attribution.analyze(cfg, _db, routing["metric"], current_spec=time_spec,
                                   dims=dims, threshold_pct=alert_threshold_pct,
-                                  comparison=comparison)
+                                  comparison=comparison, row_filters=row_filters)
         out["attribution"] = att
         for i, c in enumerate((att.get("top_contributors") or [])[:4]):
             _emit.agent_step("AttributionAgent", "analyze",
@@ -721,7 +753,7 @@ def _attribution_chain(cfg: BusinessConfig, db_path: str, res, routing: Dict, ll
                          is_abnormal=att.get("is_abnormal", False))
 
         # 决策下一层该拆哪
-        decision = attribution.decide_drill(att, question, llm)
+        decision = attribution.decide_drill(att, question, llm, cfg=cfg)
         action = decision.get("action")
 
         # ---- 会话记忆：追问续下钻 ----
@@ -777,7 +809,7 @@ def _attribution_chain(cfg: BusinessConfig, db_path: str, res, routing: Dict, ll
         _plan_ctx = operators.OpContext(
             cfg=cfg, db=_db, metric=routing["metric"], time_spec=time_spec,
             threshold_pct=alert_threshold_pct, question=question, dims=dims,
-            comparison=comparison)
+            comparison=comparison, row_filters=list(row_filters))
         _plan_history: List[Dict] = [{"op": "analyze", "result": att}]
 
         def _exec_step(_step, _res):
@@ -871,8 +903,21 @@ def _attribution_chain(cfg: BusinessConfig, db_path: str, res, routing: Dict, ll
             "top_dims": [c.get("dim") for c in (att.get("top_contributors") or [])[:3]],
             "action": decision.get("action"),
         })
-    except Exception as e:  # noqa: BLE001 —— 归因失败不阻塞结论
+    except Exception as e:  # noqa: BLE001 —— 归因失败不阻塞结论，但必须显式化为"失败态"
         _emit.agent_done("AttributionAgent", {"error": str(e)[:120]})
+        if not isinstance(out.get("attribution"), dict) or not out.get("attribution"):
+            # 归因节点抛异常 = 分析没做成：必须写入与 analyze ok=False 同构的失败态。
+            # 否则下游拿到空 att 会把"没结论"读成"波动正常、无需告警"（失败伪装成结论）。
+            out["attribution"] = {
+                "ok": False,
+                "reason": f"归因执行失败：{type(e).__name__}: {str(e)[:160]}",
+                "metric": routing.get("metric"),
+                "metric_name": routing.get("metric_name", ""),
+            }
+        else:
+            # analyze 已成功产出归因，后续步骤（下钻/因子/规划）失败：保留主归因结果，
+            # 但把异常显式记下来，不静默丢弃。
+            out["attribution_error"] = f"{type(e).__name__}: {str(e)[:160]}"
     finally:
         _db.close()
     return out
@@ -1025,7 +1070,12 @@ def _conclusion(merged: Dict, routing: Dict, llm, _emit: "_Emitter",
         actions["confidence"] = "insufficient"
         actions["is_abnormal"] = None
         actions["action"] = "先补齐数据（确认时间范围与数据覆盖），本轮不下结论、不告警。"
-    elif att and att.get("is_abnormal"):
+    elif not att:
+        # 没有归因结果（如仅取数、未圈定时间范围）≠ 波动正常：不能给 normal 结论/动作
+        actions["confidence"] = "insufficient"
+        actions["is_abnormal"] = None
+        actions["action"] = "本次未产出波动归因结果（可能未圈定时间范围），不判定异常、不建议告警动作。"
+    elif att.get("is_abnormal"):
         actions["confidence"] = "confirmed"
         top = (att.get("top_contributors") or [])
         actions["is_abnormal"] = True
@@ -1033,7 +1083,7 @@ def _conclusion(merged: Dict, routing: Dict, llm, _emit: "_Emitter",
                              + (f"「{top[0].get('key')}」" if top else "") + "。")
     else:
         actions["confidence"] = "normal"
-        actions["is_abnormal"] = bool(att and att.get("is_abnormal"))
+        actions["is_abnormal"] = bool(att.get("is_abnormal"))
         actions["action"] = "本次波动在正常范围，无需额外动作。"
 
     # ---------- 结论引用校验（"事实-证据"握手）：证据自洽才允许 LLM 生成 ----------
@@ -1081,9 +1131,12 @@ def _decision(merged: Dict, routing: Dict, llm, cfg: BusinessConfig, hitl_path,
     _emit.agent_start("DecisionAgent", "决策收口",
                       "判断是否告警、推给谁，并把结论写入 HITL 工单闭环")
     att = merged.get("attribution") or {}
-    # 三态决策：异常→告警；正常→不告警；**分析没做成→既不告警也不声称正常**。
+    # 三态决策：异常→告警；正常→不告警；**分析没做成/没产出归因→既不告警也不声称正常**。
     # 此前只分两态，导致"归因失败"被归入"正常波动、无需告警"，把失败说成结论。
-    inconclusive = bool(att) and att.get("ok") is False
+    # 注意 att 为空（未圈定时间范围/归因节点异常未产出）同样属于"没有结论"，
+    # 绝不能因为 bool({})=False 而落到 normal 分支。
+    att_missing = not att
+    inconclusive = att_missing or att.get("ok") is False
     is_abnormal = bool(att and att.get("is_abnormal"))
     metric = routing.get("metric")
     owner = ""
@@ -1105,7 +1158,9 @@ def _decision(merged: Dict, routing: Dict, llm, cfg: BusinessConfig, hitl_path,
 
     if inconclusive:
         _emit.agent_step("DecisionAgent", "inconclusive",
-                         f"分析未取得可比较数据 → 不下结论、不告警：{att.get('reason', '')}")
+                         "分析未取得可比较数据 → 不下结论、不告警："
+                         + (att.get("reason", "") if not att_missing
+                            else "未得到归因结果（未圈定时间范围或归因未产出）"))
     elif directed:
         top = att.get("top_contributors") or []
         lead = (f"{top[0].get('dim_name') or top[0].get('dim')}="
@@ -1132,8 +1187,10 @@ def _decision(merged: Dict, routing: Dict, llm, cfg: BusinessConfig, hitl_path,
         _emit.agent_step("DecisionAgent", "normal", "波动在正常范围内，无需告警。")
 
     if inconclusive:
+        _why = (att.get("reason") if not att_missing
+                else "未得到归因结果（未圈定时间范围或归因未产出）")
         alert_level, reason = "inconclusive", \
-            f"数据不足，无法判定是否异常（{att.get('reason', '')}）→ 本轮不告警、不下结论"
+            f"数据不足，无法判定是否异常（{_why or '未得到归因结果'}）→ 本轮不告警、不下结论"
     elif directed:
         # 定向查询（"哪个州"）答的是主因维度值，不是"是否异常"——不跑告警评估，
         # reason 直接给主因，避免用"无需告警/显著性抑制"盖住用户真正要的答案。

@@ -22,6 +22,8 @@ eval_result*.json
 # ---- 前端依赖与产物（后端镜像不需要；web 镜像有自己的 build 上下文）----
 web/node_modules/
 web/dist/
+web/dist-preview/
+.workbuddy/
 
 .tmp/
 .tmp*/
@@ -33,3 +35,20 @@ data/datasources.yaml
 data/olist_sample/
 docs/
 tests/manual_*.py
+
+# ---- 测试临时库 / 覆盖率 / 运行报告（本地生成，不要进构建上下文）----
+._test_tmp/
+.basetemp/
+.pytest_tmp/
+.tmp/
+.coverage
+.coverage.*
+htmlcov/
+.ruff_cache/
+data/reports/
+data/hitl_sla_outbox.jsonl
+data/demo_hitl.jsonl
+data/subscriptions.json
+data/.datasource_key
+data/app.db-wal
+data/app.db-shm

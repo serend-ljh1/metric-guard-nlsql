@@ -19,7 +19,10 @@ import uuid
 from pathlib import Path
 from typing import List, Optional, Tuple
 
-_DB_PATH = Path(__file__).resolve().parents[3] / "data" / "app.db"
+# 应用库路径：默认 `data/app.db`；`SQLPA_APP_DB` 可覆盖（容器把数据卷挂在 /app/data 时
+# 默认路径已在卷内，无需设置；需要把状态库放到别的挂载点/测试隔离时用）。
+_DB_PATH = Path(os.environ.get("SQLPA_APP_DB")
+                or (Path(__file__).resolve().parents[3] / "data" / "app.db"))
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (

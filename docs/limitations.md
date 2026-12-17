@@ -25,14 +25,17 @@
   阈值 2.0 与最少历史 3 点是**在 307 条有效注入题上看的**（19 个月扩样口径），存在过拟合风险：因此评测同时报 z≥1.5（83.4%）
   与 z≥2.5（76.5%）两档召回（z≥2.0 为 79.5%），阈值也放进 `settings.yaml` 可调。显著性只是**第二把尺子**，
   不改变 |delta| 主排序；hist 样本很少的长尾分段（如只出现过几个月的品类）z 会偏大，属已知边界。
-- **显著性层有实测的延迟代价，未达到原定的「+20%」目标**：每个维度要额外跑一条「当月之前全历史、
-  按 (月 × 分段) 分组」的聚合 SQL（全量 Olist 库约 11.3 万 `order_items` 行，单维 ~1.6s）。
+- **显著性层有实测的延迟代价，已加只读缓存**：每个维度要额外跑一条「当月之前全历史、
+  按 (月 × 分段) 分组」的聚合 SQL（全量 Olist 库约 11.3 万 `order_items` 行，单维 ~1.6–1.8s）。
   同环境 A/B 实测（`analyze(gmv, 2018-06, dims=[state, category])`，5 次中位数）：
-  **关闭 870 ms → 开启 3896 ms，增量 +3026 ms（+348%）**；按维度并行后仍受 SQLite 同文件多连接
-  读的 I/O 串行化限制，收益有限（`substr` 替换日期函数实测 <1%，已放弃）。因此：
+  **关闭 870 ms → 开启（冷）3896 ms，增量 +3026 ms（+348%）**；按维度并行后仍受 SQLite 同文件多连接
+  读的 I/O 串行化限制，收益有限（`substr` 替换日期函数实测 <1%，已放弃）。
+  现已加**历史月度序列只读缓存**（键 = `(库文件指纹, SQL 文本)`，换库/改库 mtime/size 变即失效）：
+  同一份库、同月重复分析 **~1.7s（热）**，冷启动首查仍 ~3.5s（`docs/performance.md`）。因此：
   - 提供 `attribution.surprise_enabled`（默认 `true`）总开关，关掉即**零额外开销**且主归因结果一字不变，
     供演示/压测等延迟敏感场景回退；评测默认开启，所有已发布数字都来自开启态；
-  - 未做预聚合缓存表（会引入"注入后缓存是否脏"的一致性问题，超出本轮范围）；
+  - 未做落库的预聚合汇总表（只做了按 `(库文件指纹, SQL 文本)` 失效的历史序列**只读内存缓存**，
+  不改变任何口径/排序，库文件变动即失效——`tests/test_p1_regressions.py` 有失效回归）；
   - **原验收线「单次耗时增幅 < 20%」未达成**，此处如实替换为实测数据与可回滚路径，不粉饰。
 
 
@@ -68,7 +71,8 @@
   **表述边界**：以上是**应用层 append-only + 可追溯**，**不是密码学意义上的不可篡改** —— 审计行没有哈希链、签名或外部时间戳锚定，能直接写数据库文件的 DBA 仍可绕过应用约束。论文与答辩统一写「append-only + 可追溯」；若导师要求字面意义的不可篡改，须另加 `prev_hash → sha256` 哈希链并独立做篡改检测验证，当前未做。
 - **前端已在 CI 做 lint / 单测 / 构建校验**：`web/`（Vue3 + ECharts，源码已入库）由 CI 的 `web` job 执行
   `npm ci` + `npm run lint` + `npm run test` + `npm run build`；**认证已做成独立入口页**（登录 / 自助注册 /
-  API 凭据 / 访客进入，进入后所有请求带 `X-API-Token`，含 SSE 流式与 Word 文件流下载）。
+  访客进入，进入后所有请求带 `X-API-Token`，含 SSE 流式与 Word 文件流下载；
+  静态 `SQLPA_API_TOKENS` 是服务凭据，仅供脚本/CI 在请求头携带，登录页不暴露入口）。
   **查询历史 / 收藏 / 反馈已接入前端「我的工作台」页签**
   （`/api/history`、`/api/favorites`、`/api/feedback`）；**指标中心可视化增删改页面**与
   **admin 坏例导出**（`GET /api/feedback/export`）已补齐（本轮）。
@@ -104,12 +108,20 @@
   以免破坏既有部署）。
 - **API 鉴权**：`/api/query`、`/api/analyze*`、`/api/audit`、`/api/datasources` 的角色**只认凭据、不认请求体**。
   凭据有两个来源，优先级从高到低：**登录会话**（`sessions` 表）→ 静态 `SQLPA_API_TOKENS="tokenA:admin,tokenB:analyst"`；
+  静态 token 定位为**服务凭据**（脚本/CI/curl 在请求头 `X-API-Token` 携带，用户名只记 token 指纹、无法归属到人），
+  浏览器端用户走账号登录/注册或本地演示访客入口，登录页不暴露静态凭据输入；
   配了静态 token 后必须带 `X-API-Token`；两者都没配时（本地/演示）按最小权限角色 `SQLPA_DEFAULT_ROLE`（默认 analyst）执行，
   `/api/audit` 对非 admin 脱敏。**生产部署务必配置 token 或接入企业鉴权**。
-- **部署边界（重要）**：`start_api*.bat` 与 `docker-compose.yml` 均以**单 worker** 启动。
+- **部署边界（重要）**：`start_api*.bat` 与 `docker-compose.yml` 默认以**单 worker** 启动
+  （compose 可用 `SQLPA_WORKERS` 覆盖，如 `SQLPA_WORKERS=2 docker compose up -d`）。
+  容器镜像基于 `python:3.12-slim`、以非 root（uid/gid 10001）运行、带 `HEALTHCHECK`（探 `/health`）；
+  状态目录 `/app/data`（`app.db`、报告、HITL、审计 JSONL 镜像、数据源配置）挂命名卷 `sqlpa_data` 持久化，
+  重建容器不丢；样本库随镜像预置，空卷/旧卷缺样本库时由入口脚本从镜像内种子恢复；
+  默认落盘路径可用 `SQLPA_APP_DB` / `SQLPA_AUDIT_LOG` 覆盖（多实例/测试隔离）。
   SQLite 连接已开 **WAL 日志模式 + busy_timeout**（`storage._conn()`，可用 `SQLPA_SQLITE_JOURNAL_MODE` /
   `SQLPA_SQLITE_BUSY_TIMEOUT_MS` 覆盖），会话记忆（`session_memory`）与限速计数（`rate_limit`）也已落 SQLite。
-  因此把 `--workers` 调大、各 worker 指向**同一个 `data/app.db`** 时，并发读写可用、状态一致、单进程重启可续。
+  因此把 `--workers` 调大、各 worker 指向**同一个 `data/app.db`** 时，并发读写可用、状态一致、单进程重启可续
+  （跨进程并发写已有回归测试，见 `tests/test_sqlite_concurrency.py`）。
   但仍**不建议**靠"多机共享同一 DB 文件"横向扩容（文件锁语义在跨机场景不可靠），跨机应改用 Redis 等共享存储。
 - **存储后端"可配置但仅实现 SQLite"**：`SQLPA_STORAGE_BACKEND`（默认 `sqlite`）显式声明后端；
   配置成未实现的后端（如 `postgres`）时 **`_conn()` 立即 `ValueError`**，而不是静默按 SQLite 跑
@@ -143,6 +155,9 @@
   （无单独 lock 文件，传递依赖版本仍随解析变化）；`pyproject.toml` 启用 ruff 最小规则（`E9/F63/F7/F82`：
   语法错误、未定义名称、重复定义等），**未启用**全量风格规则与静态类型检查（mypy）。
 - **行级权限是应用层实现（RLS-lite）**：谓词注入编译后的 WHERE，可见、可测、与口径一起进审计；
+  该谓词同样注入**归因链的每一条查询**（analyze / drill / factorize / 分段显著性 / 日序列门控 / 规划算子），
+  与取数链共用同一份角色配置；若谓词引用的表别名在该指标取数范围里不存在（无法收紧），归因 **fail-closed**
+  拒答而不是返回全量——不会出现"主查询被收紧、归因拆解却查全量"的口径分裂。
   但它**不是数据库原生 RLS** —— 绕过应用直连数据库即失效。生产应叠加数据库视图/RLS 策略或独立只读账号。
 - **指标血缘是表/列级静态解析**（来自 `from_clause`/`join_clause`/表达式），不是数据库字段级血缘，
   也不含上游加工链路与字段级影响分析。**字段级血缘属设计上不做**（`docs/architecture.md` 不做清单），

@@ -269,7 +269,8 @@ def answer(question: str, cfg, sb, db_path, llm, role: str = "analyst",
                 try:
                     att = attribution.analyze(cfg, _db, res.metric_key,
                                               current_spec=time_spec, dims=res.dims,
-                                              comparison=comparison)
+                                              comparison=comparison,
+                                              row_filters=row_filters)
                     extra["attribution"] = att
                     extra["attribution_summary"] = attribution.summarize(att, llm)
                     # 多轮下钻：把"下一步可往哪拆"一并给出，供对话层直接追问
@@ -278,12 +279,13 @@ def answer(question: str, cfg, sb, db_path, llm, role: str = "analyst",
                         extra["drill_suggestion"] = sug
                     # 若本次是追问 → 由归因 Agent 决策"下一步拆哪"，代码只执行计算。
                     # （decide_drill 返回 action；失败/无 LLM 时内部回退确定性规则，绝不抛异常）
-                    decision = attribution.decide_drill(att, question, llm)
+                    decision = attribution.decide_drill(att, question, llm, cfg=cfg)
                     extra["drill_decision"] = decision   # 决策理由+来源，供 UI/评测埋点
                     action = decision.get("action")
                     if action == "drill" and decision.get("path"):
                         d = attribution.drill(cfg, _db, res.metric_key, current_spec=time_spec,
-                                              path=decision["path"], comparison=comparison)
+                                              path=decision["path"], comparison=comparison,
+                                              row_filters=row_filters)
                         extra["drill"] = d
                         extra["drill_summary"] = attribution.summarize(
                             {**d, "current_total": d.get("path_desc", ""),
@@ -293,14 +295,16 @@ def answer(question: str, cfg, sb, db_path, llm, role: str = "analyst",
                         # 贡献分散 → 主动换一个维度再拆（Agent 自主决策）
                         d = attribution.analyze(cfg, _db, res.metric_key, current_spec=time_spec,
                                                 previous_spec=None, dims=[decision["dim"]],
-                                                comparison=comparison)
+                                                comparison=comparison,
+                                                row_filters=row_filters)
                         extra["drill"] = d
                         extra["drill_reason"] = "贡献分散，主动切换维度："
                         extra["drill_reason"] += decision.get("reason") or ""
                     elif action == "factorize":
                         fz = attribution.factorize(cfg, _db, res.metric_key,
                                                    current_spec=time_spec,
-                                                   comparison=comparison)
+                                                   comparison=comparison,
+                                                   row_filters=row_filters)
                         if fz.get("ok"):
                             extra["factor_split"] = fz
                     # 注意：若本层已执行下钻，必须把建议**置空**（无进一步贡献时）而不要

@@ -32,6 +32,15 @@ sys.path.insert(0, str(ROOT / "tools"))
 # 默认仍建在仓库内 ._test_tmp；受限环境（工作区批量删除被拦截）可用 SQLPA_TEST_TMP
 # 指向系统临时目录（用普通 mkdir，不用 mkdtemp —— 后者会收紧 ACL 导致 SQLite 建库失败）。
 _TMP_BASE = Path(os.environ.get("SQLPA_TEST_TMP") or (ROOT / "._test_tmp"))
+# session 级夹具（sample_db/mini_db/real_olist_db）生成的临时库：只记录**本进程创建**的，
+# 在 pytest_sessionfinish 统一回收 —— 否则每次跑测试都会在 ._test_tmp 累积 GB 级副本。
+_SESSION_ARTIFACTS: list[Path] = []
+_SESSION_DIRS: list[Path] = []
+
+
+def _track_artifact(p: Path) -> Path:
+    _SESSION_ARTIFACTS.append(Path(p))
+    return Path(p)
 
 
 @pytest.fixture(scope="session")
@@ -73,9 +82,12 @@ def tmpdir_clean():
     _TMP_BASE.mkdir(parents=True, exist_ok=True)
     d = _TMP_BASE / f"t-{uuid.uuid4().hex[:12]}"
     d.mkdir(parents=True, exist_ok=True)
+    _SESSION_DIRS.append(d)
     try:
         yield d
     finally:
+        # Windows 上个别用例退出时 SQLite 句柄可能延迟释放，先删一次；
+        # 若仍残留则记在 _SESSION_DIRS，由 pytest_sessionfinish 进程退出前统一重试回收。
         shutil.rmtree(d, ignore_errors=True)
 
 
@@ -123,7 +135,7 @@ def real_olist_db() -> str:
     if kind == "sample":
         # 样本库是随仓库提交的**只读资产**：拷一份出来，避免用例写坏它
         _TMP_BASE.mkdir(parents=True, exist_ok=True)
-        copy = _TMP_BASE / f"sample-{uuid.uuid4().hex[:8]}.db"
+        copy = _track_artifact(_TMP_BASE / f"sample-{uuid.uuid4().hex[:8]}.db")
         shutil.copyfile(path, copy)
         return str(copy)
     return path
@@ -139,7 +151,7 @@ def sample_db() -> str:
     _TMP_BASE.mkdir(parents=True, exist_ok=True)
     real = ROOT / "data" / "olist" / "olist.db"
     if real.exists():
-        p = _TMP_BASE / f"olist-{uuid.uuid4().hex[:8]}.db"
+        p = _track_artifact(_TMP_BASE / f"olist-{uuid.uuid4().hex[:8]}.db")
         _build_olist_slice(p)
         return str(p)
     # 没有全量库 → 用随仓库提交的样本库（拷副本，避免写坏只读资产）
@@ -147,7 +159,7 @@ def sample_db() -> str:
     path, kind = resolve_db_path()
     if kind != "sample":
         pytest.skip("既无全量库也无样本库，跳过依赖业务数据的用例")
-    p = _TMP_BASE / f"sample-{uuid.uuid4().hex[:8]}.db"
+    p = _track_artifact(_TMP_BASE / f"sample-{uuid.uuid4().hex[:8]}.db")
     shutil.copyfile(path, p)
     return str(p)
 
@@ -192,7 +204,7 @@ def _build_olist_slice(dest: Path) -> None:
 def mini_db() -> str:
     """迷你两表库（引擎链路测试用，无需 Spider 数据）。"""
     _TMP_BASE.mkdir(parents=True, exist_ok=True)
-    p = _TMP_BASE / f"mini-{uuid.uuid4().hex[:8]}.sqlite"
+    p = _track_artifact(_TMP_BASE / f"mini-{uuid.uuid4().hex[:8]}.sqlite")
     conn = sqlite3.connect(p)
     conn.executescript("""
         CREATE TABLE singer (singer_id INTEGER PRIMARY KEY, name TEXT, country TEXT);
@@ -204,3 +216,30 @@ def mini_db() -> str:
     conn.commit()
     conn.close()
     return str(p)
+
+
+def pytest_sessionfinish(session, exitstatus):
+    """回收本进程生成的临时库/临时目录（含 SQLite 可能的 -wal/-shm 边文件）。
+
+    只删本进程记录在 `_SESSION_ARTIFACTS` / `_SESSION_DIRS` 的路径，
+    不触碰用户在 SQLPA_TEST_TMP 下放的其他文件；gc + 重试用于 Windows 延迟释放句柄。
+    """
+    import gc
+    import time
+
+    for p in _SESSION_ARTIFACTS:
+        for f in (p, Path(str(p) + "-wal"), Path(str(p) + "-shm")):
+            try:
+                f.unlink(missing_ok=True)
+            except OSError:
+                pass
+    _SESSION_ARTIFACTS.clear()
+    gc.collect()
+    for d in _SESSION_DIRS:
+        for _ in range(3):
+            if not d.exists():
+                break
+            shutil.rmtree(d, ignore_errors=True)
+            if d.exists():
+                time.sleep(0.05)
+    _SESSION_DIRS.clear()

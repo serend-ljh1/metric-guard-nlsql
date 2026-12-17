@@ -1,8 +1,8 @@
 // 前端登录态与鉴权头（App.vue 与 GovernanceBoard.vue 共用一份，避免各写一遍）。
 //
 // 后端两种凭据来源都通过同一个请求头 `X-API-Token` 传入：
-//   1. 登录签发的会话 token（POST /api/auth/login）→ 后端解析出具体用户与角色；
-//   2. 静态 SQLPA_API_TOKENS 部署时的固定凭据（粘进输入框即可）。
+//   1. 登录签发的会话 token（POST /api/auth/login）→ 后端解析出具体用户与角色（浏览器端登录方式）；
+//   2. 静态 SQLPA_API_TOKENS（服务凭据，供脚本/CI/curl 直接带请求头；登录页不提供粘贴入口）。
 // 未配置任何凭据时后端按最小权限默认角色放行，此模块不设 token 也能正常工作。
 import { ref } from 'vue'
 
@@ -40,7 +40,7 @@ export async function fetchMe() {
   }
 }
 
-/** 账号口令登录：成功即把会话 token 与身份写入本地。 */
+/** 账号密码登录：成功即把会话 token 与身份写入本地。 */
 export async function login(username, password) {
   const r = await fetch('/api/auth/login', {
     method: 'POST',
@@ -74,7 +74,7 @@ export async function register(username, password) {
   return j
 }
 
-/** 兼容静态 SQLPA_API_TOKENS 部署：直接粘贴固定凭据。 */
+/** 兼容静态 SQLPA_API_TOKENS 部署：写入固定凭据（登录页已不暴露入口，仅保留给调试/控制台调用）。 */
 export async function useStaticToken(tok) {
   setToken((tok || '').trim(), null)
   return fetchMe()

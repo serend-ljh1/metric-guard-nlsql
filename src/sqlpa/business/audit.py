@@ -23,7 +23,10 @@ from typing import Dict, List
 
 _logger = logging.getLogger("sqlpa.audit")
 
-_DEFAULT_LOG = Path(__file__).resolve().parents[3] / "data" / "business_audit.jsonl"
+# 审计 JSONL 镜像路径：默认 `data/business_audit.jsonl`；`SQLPA_AUDIT_LOG` 可覆盖
+# （容器数据卷已覆盖默认路径；需要把镜像日志单独挂载/隔离时用）。
+_DEFAULT_LOG = Path(os.environ.get("SQLPA_AUDIT_LOG")
+                    or (Path(__file__).resolve().parents[3] / "data" / "business_audit.jsonl"))
 
 # 进程内审计写失败清单（供 /health、测试与运维排查"审计是否真在落盘"）
 _FAILED_WRITES: List[Dict] = []

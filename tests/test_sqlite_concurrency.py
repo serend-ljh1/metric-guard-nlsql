@@ -7,9 +7,15 @@
 """
 from __future__ import annotations
 
+import os
+import subprocess
+import sys
 import threading
+from pathlib import Path
 
 from sqlpa.business import storage
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def _pragma(conn, name: str):
@@ -53,3 +59,58 @@ def test_concurrent_writes_do_not_raise_locked(tmpdir_clean):
 
     assert errors == [], f"并发写出现异常：{errors}"
     assert storage.count_audit() == 8 * 15
+
+
+def test_multiprocess_writes_do_not_raise_locked(tmpdir_clean, tmp_path):
+    """4 个独立进程各写 20 条审计（真多 worker/多进程场景）：WAL + busy_timeout 下不锁库、不丢记录。
+
+    线程并发共享一个连接池，和 uvicorn --workers N（每个 worker 独立进程、各自打开 app.db）
+    不是一回事；这里直接起子进程验证跨进程并发写。
+    """
+    db = tmp_path / "app.db"
+    code = (
+        "import sys\n"
+        "from pathlib import Path\n"
+        "from sqlpa.business import storage\n"
+        "storage._DB_PATH = Path(sys.argv[1])\n"
+        "for i in range(20):\n"
+        "    storage.insert_audit({'username': sys.argv[2], 'user_input': f'q{i}'})\n"
+    )
+    env = {**os.environ, "PYTHONPATH": str(ROOT / "src")}
+    procs = [
+        subprocess.Popen(
+            [sys.executable, "-c", code, str(db), f"p{i}"],
+            env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        )
+        for i in range(4)
+    ]
+    failures = []
+    for p in procs:
+        _, err = p.communicate(timeout=90)
+        if p.returncode != 0:
+            failures.append(err)
+    assert failures == [], f"多进程并发写失败：{failures}"
+    old = storage._DB_PATH
+    storage._DB_PATH = db
+    try:
+        assert storage.count_audit() == 4 * 20
+    finally:
+        storage._DB_PATH = old
+
+
+def test_storage_and_audit_path_env_overrides(tmp_path):
+    """SQLPA_APP_DB / SQLPA_AUDIT_LOG 可覆盖默认落盘位置（容器多实例/测试隔离用）。"""
+    env = {
+        **os.environ,
+        "PYTHONPATH": str(ROOT / "src"),
+        "SQLPA_APP_DB": str(tmp_path / "state.db"),
+        "SQLPA_AUDIT_LOG": str(tmp_path / "audit.jsonl"),
+    }
+    code = ("from sqlpa.business import storage, audit; "
+            "print(storage._DB_PATH); print(audit._DEFAULT_LOG)")
+    out = subprocess.run([sys.executable, "-c", code], env=env,
+                         capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0, out.stderr
+    lines = out.stdout.strip().splitlines()
+    assert Path(lines[-2]) == tmp_path / "state.db"
+    assert Path(lines[-1]) == tmp_path / "audit.jsonl"

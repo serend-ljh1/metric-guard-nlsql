@@ -1,13 +1,13 @@
 {
   "suite": "api_performance_baseline",
-  "generated_at": "2026-12-16T09:16:50",
+  "generated_at": "2026-12-16T15:53:07",
   "env": {
     "python": "3.12.6",
     "platform": "Windows-11-10.0.26300-SP0",
     "transport": "FastAPI TestClient (in-process, no network/proxy)",
     "llm": "disabled (deterministic offline path)",
     "rate_limit": "disabled (SQLPA_RATE_LIMIT_PER_MIN=0)",
-    "db": "D:\\ds harness\\metric-guard-nlsql\\data\\olist\\olist.db",
+    "db": "data/olist/olist.db",
     "note": "进程内基线，用于同环境前后对比；不等于生产网络压测。"
   },
   "warmup": 3,
@@ -15,42 +15,42 @@
     {
       "endpoint": "GET /health",
       "samples": 30,
-      "mean_ms": 3.61,
-      "p50_ms": 3.62,
-      "p95_ms": 3.97,
-      "p99_ms": 4.14,
-      "max_ms": 4.14,
-      "qps": 277.1
+      "mean_ms": 2.46,
+      "p50_ms": 2.48,
+      "p95_ms": 2.97,
+      "p99_ms": 3.14,
+      "max_ms": 3.14,
+      "qps": 406.9
     },
     {
       "endpoint": "GET /api/metrics",
       "samples": 30,
-      "mean_ms": 46.14,
-      "p50_ms": 43.49,
-      "p95_ms": 61.77,
-      "p99_ms": 61.86,
-      "max_ms": 61.86,
-      "qps": 21.7
+      "mean_ms": 4.99,
+      "p50_ms": 4.92,
+      "p95_ms": 5.49,
+      "p99_ms": 5.83,
+      "max_ms": 5.83,
+      "qps": 200.3
     },
     {
       "endpoint": "POST /api/query",
       "samples": 30,
-      "mean_ms": 1159.54,
-      "p50_ms": 1014.55,
-      "p95_ms": 1521.37,
-      "p99_ms": 1584.51,
-      "max_ms": 1584.51,
-      "qps": 0.9
+      "mean_ms": 895.15,
+      "p50_ms": 888.72,
+      "p95_ms": 925.0,
+      "p99_ms": 956.02,
+      "max_ms": 956.02,
+      "qps": 1.1
     },
     {
       "endpoint": "POST /api/analyze",
       "samples": 10,
-      "mean_ms": 7366.4,
-      "p50_ms": 7342.94,
-      "p95_ms": 7498.91,
-      "p99_ms": 7498.91,
-      "max_ms": 7498.91,
-      "qps": 0.1
+      "mean_ms": 1752.1,
+      "p50_ms": 1735.43,
+      "p95_ms": 1851.25,
+      "p99_ms": 1851.25,
+      "max_ms": 1851.25,
+      "qps": 0.6
     }
   ]
 }

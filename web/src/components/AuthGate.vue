@@ -1,8 +1,9 @@
 <script setup>
 // 独立认证入口：未登录时整页接管，登录后由 App.vue 切到控制台。
-// 三条路径：账号口令登录 / 自助注册（仅 analyst）/ API 凭据与访客（兼容未启用鉴权的演示环境）。
+// 三条路径：账号密码登录 / 自助注册（仅 analyst）/ 访客进入（仅未启用鉴权的本地演示环境）。
+// 静态 SQLPA_API_TOKENS 是给脚本/CI/curl 的服务凭据（请求头 X-API-Token），不在登录页暴露。
 import { ref } from 'vue'
-import { login, register, useStaticToken, fetchMe } from '../auth'
+import { login, register, fetchMe } from '../auth'
 import { theme, toggleTheme } from '../theme'
 
 const emit = defineEmits(['entered'])
@@ -13,8 +14,6 @@ const password = ref('')
 const confirm = ref('')
 const busy = ref(false)
 const msg = ref('')
-const showToken = ref(false)
-const apiToken = ref('')
 
 const FEATURES = [
   { no: '01', title: '确定性语义层', desc: '白名单算子 + 口径防篡改，敢答且答错为 0' },
@@ -29,11 +28,11 @@ function switchMode(m) {
 
 async function submit() {
   msg.value = ''
-  if (!username.value.trim() || !password.value) { msg.value = '请填写用户名与口令'; return }
+  if (!username.value.trim() || !password.value) { msg.value = '请填写用户名与密码'; return }
   if (mode.value === 'register') {
-    if (password.value !== confirm.value) { msg.value = '两次输入的口令不一致'; return }
+    if (password.value !== confirm.value) { msg.value = '两次输入的密码不一致'; return }
     if (password.value.length < 8 || !/[A-Za-z]/.test(password.value) || !/\d/.test(password.value)) {
-      msg.value = '口令至少 8 位，且须同时包含字母和数字'
+      msg.value = '密码至少 8 位，且须同时包含字母和数字'
       return
     }
   }
@@ -49,21 +48,6 @@ async function submit() {
   }
 }
 
-async function applyToken() {
-  msg.value = ''
-  if (!apiToken.value.trim()) { msg.value = '请粘贴 API 凭据'; return }
-  busy.value = true
-  try {
-    const u = await useStaticToken(apiToken.value)
-    if (u) { apiToken.value = ''; emit('entered') }
-    else msg.value = '凭据无效'
-  } catch (e) {
-    msg.value = e.message || String(e)
-  } finally {
-    busy.value = false
-  }
-}
-
 /** 未配置任何凭据时后端按默认角色放行，这里给一个显式的「演示进入」而不是把登录框藏掉。 */
 async function guestEnter() {
   msg.value = ''
@@ -71,7 +55,7 @@ async function guestEnter() {
   try {
     const me = await fetchMe()
     if (me && me.source === 'default') emit('entered')
-    else msg.value = '后端已启用鉴权，请登录或使用 API 凭据'
+    else msg.value = '后端已启用鉴权，请登录或注册账号'
   } catch {
     msg.value = '无法连接后端，请确认服务已启动'
   } finally {
@@ -117,7 +101,7 @@ async function guestEnter() {
         <span class="kicker">{{ mode === 'login' ? 'Secure Access' : 'New Account' }}</span>
         <h2>{{ mode === 'login' ? '登录控制台' : '注册账号' }}</h2>
         <p class="form-sub">
-          {{ mode === 'login' ? '使用用户名与口令进入工作空间。' : '注册即获得 analyst 角色；管理员账号由系统管理员创建。' }}
+          {{ mode === 'login' ? '使用用户名与密码进入工作空间。' : '注册即获得 analyst 角色；管理员账号由系统管理员创建。' }}
         </p>
 
         <div class="seg">
@@ -132,12 +116,12 @@ async function guestEnter() {
                    placeholder="2~32 位字母 / 数字 / . _ -" />
           </label>
           <label>
-            <span>口令</span>
+            <span>密码</span>
             <input v-model="password" type="password" autocomplete="current-password"
                    placeholder="至少 8 位，含字母和数字" />
           </label>
           <label v-if="mode === 'register'">
-            <span>确认口令</span>
+            <span>确认密码</span>
             <input v-model="confirm" type="password" autocomplete="new-password" placeholder="再输入一次" />
           </label>
 
@@ -148,15 +132,6 @@ async function guestEnter() {
         </form>
 
         <div class="divider"><span>或</span></div>
-        <button class="alt" @click="showToken = !showToken">
-          {{ showToken ? '收起 API 凭据' : '使用 API 凭据' }}
-        </button>
-        <div v-if="showToken" class="token-row">
-          <input v-model="apiToken" placeholder="粘贴 SQLPA_API_TOKENS 静态凭据"
-                 @keyup.enter="applyToken()" />
-          <button class="alt small" :disabled="busy" @click="applyToken()">进入</button>
-        </div>
-
         <button class="guest" :disabled="busy" @click="guestEnter()">
           以访客身份进入 <small>（仅后端未启用鉴权时可用）</small>
         </button>
@@ -252,12 +227,6 @@ input:focus { border-color: var(--brand); box-shadow: 0 0 0 3px rgba(var(--brand
 .divider { display: flex; align-items: center; gap: 12px; margin: 20px 0 13px;
            color: var(--text-muted); font-size: 10.5px; font-family: var(--mono); letter-spacing: .08em; }
 .divider::before, .divider::after { content: ''; flex: 1; height: 1px; background: var(--border); }
-.alt { width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 9px;
-       background: var(--surface-muted); color: var(--text-muted); font-size: 12px; font-weight: 600;
-       transition: .15s; }
-.alt:hover { border-color: var(--border-strong); color: var(--text); }
-.alt.small { width: auto; padding: 10px 16px; }
-.token-row { display: flex; gap: 8px; margin-top: 10px; }
 .guest { width: 100%; margin-top: 14px; padding: 9px; border: none; background: transparent;
          color: var(--brand-2); font-size: 12px; font-weight: 600; }
 .guest small { color: var(--text-muted); font-weight: 400; }

@@ -19,9 +19,11 @@ from __future__ import annotations
 import datetime
 import json
 import math
+import os
 import re
 import sqlite3
 import statistics
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from typing import Dict, List, Optional, Sequence, Tuple
 
@@ -88,10 +90,17 @@ def _year_ago_window(win: Tuple[datetime.date, datetime.date]) -> Tuple[datetime
     return _shift_year_date(win[0]), _shift_year_date(win[1])
 
 
+class TimeSpecError(ValueError):
+    """无法识别的时间语义（fail-closed：绝不静默回落到"最近 30 天"）。"""
+
+
 def _resolve_window(spec: str, asof: datetime.date) -> Tuple[datetime.date, datetime.date]:
     """把时间语义解析成日期区间 [start, end)；**相对时间词锚定 asof**（数据基准日）。
 
-    支持：显式 `YYYY-MM` / `上上个月` / `上月|上个月` / `本月|这个月` / `最近N天`（默认 30 天）。
+    支持：显式 `YYYY-MM` / `上上个月` / `上月|上个月` / `本月|这个月` / `最近N天`（含
+    `前N天`）/ `去年同期`（同比词，按基准日滚动 30 天窗口平移一年）。
+    无法识别 → **抛 TimeSpecError（fail-closed）**：此前这里静默回落"最近 30 天"，
+    用户问"最近一年 / 2026Q1"时取数与归因会落在完全没问的窗口上——错误伪装成结果。
     """
     s = _config.canonical_time_spec(spec)
     m = re.fullmatch(r"(\d{4})[年\-](\d{1,2})月?", s)
@@ -106,16 +115,18 @@ def _resolve_window(spec: str, asof: datetime.date) -> Tuple[datetime.date, date
         return _month_span(y, mo)
     if "本月" in s or "这个月" in s:
         return _month_span(asof.year, asof.month)
-    n = 30
     mm = re.search(r"(\d+)\s*天|最近(\d+)天", s)
+    is_yoy = comparison_mode(s) == COMPARISON_YOY or "去年" in s
     if mm:
         n = int(mm.group(1) or mm.group(2))
-    win = asof - datetime.timedelta(days=n), asof
-    # 「去年同期 / 同比」单独出现时的兜底解析：以基准日的默认滚动窗口再平移一年，
-    # 与 `_prev_label` 生成的标签保持同一语义（整月当期不会走到这里，标签是 YYYY-MM）。
-    if comparison_mode(s) == COMPARISON_YOY or "去年" in s:
-        return _year_ago_window(win)
-    return win
+        win = (asof - datetime.timedelta(days=n), asof)
+        # 「去年同期 / 同比」与滚动窗口同现时以基准日同跨度平移一年（与 _prev_label 一致）。
+        return _year_ago_window(win) if is_yoy else win
+    if is_yoy:
+        return _year_ago_window((asof - datetime.timedelta(days=30), asof))
+    raise TimeSpecError(
+        f"无法识别的时间语义「{spec}」：仅支持 YYYY-MM / 本月 / 上月 / 上上个月 / "
+        f"最近N天 / 去年同期；不做「默认最近30天」的静默兜底，请给出明确时间范围")
 
 
 def _quote(win: Tuple[datetime.date, datetime.date]) -> Tuple[str, str]:
@@ -283,12 +294,15 @@ def _calendar_note(cur: Tuple[str, str], prev: Tuple[str, str],
     return out
 
 
-def _segment_values(cfg, db_path: str, metric, dim: str, start: str, end: str) -> Dict:
+def _segment_values(cfg, db_path: str, metric, dim: str, start: str, end: str,
+                    row_filters: Sequence[str] = ()) -> Dict:
     """按某维度取"指标按分段的取值"（每个分段一条；供权重指标复用）。"""
     frag = cfg.dimensions[dim].sql_fragment
+    src = metric_source(cfg, metric, [dim])
+    _check_row_filters(src, row_filters)
     sql = (f"SELECT {frag} AS d, {metric.metric_expr} AS v\n"
-           f"{metric_source(cfg, metric, [dim])}\n"
-           f"{_time_where(metric.where_core, start, end)}\nGROUP BY {frag}")
+           f"{src}\n"
+           f"{_time_where(metric.where_core, start, end, row_filters)}\nGROUP BY {frag}")
     conn = sqlite3.connect(db_path)
     try:
         return {row[0]: row[1] for row in conn.execute(sql).fetchall()}
@@ -300,7 +314,8 @@ def _segment_values(cfg, db_path: str, metric, dim: str, start: str, end: str) -
 
 def _ratio_decomposition(cfg, db_path: Optional[str], m, dims: List[str],
                          cur: Tuple[str, str], prev: Tuple[str, str],
-                         prev_total, cur_total) -> Optional[Dict]:
+                         prev_total, cur_total,
+                         row_filters: Sequence[str] = ()) -> Optional[Dict]:
     """比率类指标的 **rate/mix 量价分解**（先验证再给结论）。
 
     比率 R = Σ(w_i·r_i)/Σ(w_i)：变化可拆成
@@ -317,10 +332,14 @@ def _ratio_decomposition(cfg, db_path: Optional[str], m, dims: List[str],
         return None
     out: Dict = {}
     for dim in dims:
-        r0 = _segment_values(cfg, db_path, m, dim, *prev)
-        r1 = _segment_values(cfg, db_path, m, dim, *cur)
-        w0 = _segment_values(cfg, db_path, wm, dim, *prev)
-        w1 = _segment_values(cfg, db_path, wm, dim, *cur)
+        try:
+            r0 = _segment_values(cfg, db_path, m, dim, *prev, row_filters=row_filters)
+            r1 = _segment_values(cfg, db_path, m, dim, *cur, row_filters=row_filters)
+            w0 = _segment_values(cfg, db_path, wm, dim, *prev, row_filters=row_filters)
+            w1 = _segment_values(cfg, db_path, wm, dim, *cur, row_filters=row_filters)
+        except AttributionAccessError as e:
+            out[dim] = {"valid": False, "reason": str(e)}
+            continue
         if not r0 or not r1 or not w0 or not w1:
             out[dim] = {"valid": False, "reason": "分段数据不足，无法分解"}
             continue
@@ -351,8 +370,53 @@ def _ratio_decomposition(cfg, db_path: Optional[str], m, dims: List[str],
     return out or None
 
 
-def _time_where(metric_core: str, start: str, end: str) -> str:
+class AttributionAccessError(PermissionError):
+    """行级权限谓词无法在该查询的取数范围内生效（fail-closed，绝不放行未过滤的归因）。"""
+
+
+def _resolve_row_filters(cfg, role: Optional[str],
+                         row_filters: Optional[Sequence[str]]) -> List[str]:
+    """解析本次归因要叠加的行级过滤谓词（与取数/编译链同一份权限配置）。
+
+    显式传入 ``row_filters`` 优先；否则按 ``role`` 从
+    ``cfg.permissions.roles[role].row_filters`` 读取（与 compiler 共用
+    ``permissions.row_filter_clauses``）。两者都没有（内部脚本/评测/测试直接调用）
+    → 空列表，等价于 analyst 的可见范围。
+    """
+    if row_filters is not None:
+        return [str(c).strip() for c in row_filters if str(c).strip()]
+    if not role:
+        return []
+    from .permissions import row_filter_clauses
+    return row_filter_clauses(role, getattr(cfg, "permissions", None) or {})
+
+
+def _check_row_filters(source_sql: str, row_filters: Sequence[str]) -> None:
+    """谓词引用的表别名必须出现在该查询的 FROM/JOIN 里，否则**拒绝**。
+
+    与 compiler._apply_row_filters 同一条 fail-closed 规则：行级过滤只能收紧、
+    不能因为"这个指标没连那张表"而静默失效返回全量归因数据。
+    """
+    clauses = [str(c).strip() for c in (row_filters or ()) if str(c).strip()]
+    if not clauses:
+        return
+    from .permissions import missing_row_filter_aliases
+    missing = missing_row_filter_aliases(source_sql, clauses)
+    if missing:
+        raise AttributionAccessError(
+            f"行级权限无法生效：过滤条件引用了查询中不存在的表别名 {missing}。"
+            "该指标的归因取数范围无法收紧到本角色可见行，拒绝返回未过滤的归因结果。")
+
+
+def _time_where(metric_core: str, start: str, end: str,
+                extra_wheres: Sequence[str] = ()) -> str:
+    """归因 WHERE：口径核心 + 额外谓词（行级过滤等）+ 时间窗。
+
+    所有归因查询都必须经由这里，保证行级过滤和时间窗、口径核心在**同一份**
+    WHERE 里（而不是各自拼字符串、漏掉某一类）。
+    """
     parts = [metric_core] if metric_core not in ("", "1=1") else []
+    parts.extend(str(w).strip() for w in (extra_wheres or ()) if str(w).strip())
     parts.append(f"o.order_purchase_timestamp >= {start} AND o.order_purchase_timestamp < {end}")
     return "WHERE " + " AND ".join(parts)
 
@@ -360,11 +424,18 @@ def _time_where(metric_core: str, start: str, end: str) -> str:
 # ---------------------------------------------------------------- 显著性
 
 def daily_series(cfg, db_path: str, m, start: str, end: str,
-                 dims: Sequence[str] = ()) -> List[float]:
-    """取指标的**日粒度序列**（只对可加指标有意义：日值之和 ≈ 期间总值）。"""
+                 dims: Sequence[str] = (),
+                 row_filters: Sequence[str] = ()) -> List[float]:
+    """取指标的**日粒度序列**（只对可加指标有意义：日值之和 ≈ 期间总值）。
+
+    row_filters：角色行级过滤（RLS-lite），必须与主归因同口径，否则显著性检验
+    会拿全量序列去评判受限角色的波动。谓词无法在该查询生效时 fail-closed 抛错。
+    """
+    src = metric_source(cfg, m, list(dims))
+    _check_row_filters(src, row_filters)
     sql = (f"SELECT DATE(o.order_purchase_timestamp) AS d, {m.metric_expr} AS v\n"
-           f"{metric_source(cfg, m, list(dims))}\n"
-           f"{_time_where(m.where_core, start, end)}\n"
+           f"{src}\n"
+           f"{_time_where(m.where_core, start, end, row_filters)}\n"
            f"GROUP BY DATE(o.order_purchase_timestamp)")
     conn = sqlite3.connect(db_path)
     try:
@@ -417,12 +488,34 @@ def _is_full_month(win: Tuple[datetime.date, datetime.date]) -> bool:
             and 28 <= (win[1] - win[0]).days <= 31)
 
 
+# ---- 分段显著性的历史月度序列缓存（只读；按库文件指纹 + SQL 文本自动失效）----
+# 该历史聚合是全表 GROUP BY（全量 Olist 单维 ~1.8s），同一份库文件上同一条 SQL 的结果
+# 在进程内不会变；库被替换/写入后 mtime_ns/size 改变 → 键变 → 自然失效。只缓存查询
+# 结果（monthly 映射），不缓存任何结论；上限 64 条，超出整体清空（实现简单、无脏读风险）。
+_SURPRISE_HISTORY_CACHE: Dict[tuple, Dict] = {}
+_SURPRISE_HISTORY_LOCK = threading.Lock()
+_SURPRISE_HISTORY_MAX = 64
+
+
+def _db_file_signature(db: sqlite3.Connection) -> Optional[tuple]:
+    try:
+        row = db.execute("PRAGMA database_list").fetchone()
+        path = row[2] if row and len(row) >= 3 else ""
+        if not path:
+            return None
+        st = os.stat(path)
+        return (path, st.st_mtime_ns, st.st_size)
+    except Exception:  # noqa: BLE001 —— 取不到文件指纹就不走缓存
+        return None
+
+
 def _segment_surprise(cfg: BusinessConfig, db: sqlite3.Connection, metric, dim: str,
                       join_dims: List[str], delta: Dict,
                       cur_win: Tuple[datetime.date, datetime.date],
                       prev_win: Tuple[datetime.date, datetime.date],
                       comp: str,
-                      extra_wheres: Optional[List[str]] = None
+                      extra_wheres: Optional[List[str]] = None,
+                      row_filters: Sequence[str] = ()
                       ) -> Tuple[Optional[Dict[str, Dict]], Optional[str]]:
     """分段显著性：z = |分段 delta| ÷ 该分段**历史相邻月 delta** 的 pstdev。
 
@@ -444,17 +537,34 @@ def _segment_surprise(cfg: BusinessConfig, db: sqlite3.Connection, metric, dim: 
     frag = cfg.dimensions[dim].sql_fragment
     wheres = [metric.where_core] if metric.where_core not in ("", "1=1") else []
     wheres.extend(extra_wheres or [])
+    # 行级过滤：历史月度序列也必须只看本角色可见的行（否则 z 值按全量历史标定）
+    wheres.extend(str(c).strip() for c in (row_filters or ()) if str(c).strip())
     wheres.append(f"o.order_purchase_timestamp < '{cur_win[0].isoformat()}'")
     sql = (f"SELECT strftime('%Y-%m', o.order_purchase_timestamp) AS m, {frag} AS d, "
            f"{metric.metric_expr} AS v\n{metric_source(cfg, metric, join_dims)}\n"
            f"WHERE " + " AND ".join(wheres) + "\nGROUP BY m, d")
-    try:
-        rows = db.execute(sql).fetchall()
-    except Exception as e:  # noqa: BLE001
-        return None, f"历史序列查询失败：{e}"
-    monthly: Dict[str, Dict[str, float]] = {}
-    for mo, seg, v in rows:
-        monthly.setdefault(seg, {})[mo] = float(v or 0.0)
+    # 历史序列只读缓存：键 = (库文件指纹, SQL 文本)。SQL 文本已覆盖指标表达式/口径/
+    # 维度/路径与行级过滤，库文件指纹覆盖数据变更，两者都相同才命中。
+    cache_key = None
+    sig = _db_file_signature(db)
+    monthly: Optional[Dict[str, Dict[str, float]]] = None
+    if sig is not None:
+        cache_key = (sig, sql)
+        with _SURPRISE_HISTORY_LOCK:
+            monthly = _SURPRISE_HISTORY_CACHE.get(cache_key)
+    if monthly is None:
+        try:
+            rows = db.execute(sql).fetchall()
+        except Exception as e:  # noqa: BLE001
+            return None, f"历史序列查询失败：{e}"
+        monthly = {}
+        for mo, seg, v in rows:
+            monthly.setdefault(seg, {})[mo] = float(v or 0.0)
+        if cache_key is not None:
+            with _SURPRISE_HISTORY_LOCK:
+                if len(_SURPRISE_HISTORY_CACHE) >= _SURPRISE_HISTORY_MAX:
+                    _SURPRISE_HISTORY_CACHE.clear()
+                _SURPRISE_HISTORY_CACHE[cache_key] = monthly
     out: Dict[str, Dict] = {}
     for seg, d in delta.items():
         vals = monthly.get(seg, {})
@@ -481,7 +591,8 @@ def _annotate_surprise(cfg: BusinessConfig, db: sqlite3.Connection, metric,
                        prev_win: Tuple[datetime.date, datetime.date],
                        comp: str,
                        path: Optional[List[Dict]] = None,
-                       db_path: Optional[str] = None
+                       db_path: Optional[str] = None,
+                       row_filters: Sequence[str] = ()
                        ) -> Tuple[Optional[Dict], List[Dict]]:
     """给 analyze/drill 结果的每个分段挂显著性标注（**只加字段，不改排序**）。
 
@@ -520,6 +631,19 @@ def _annotate_surprise(cfg: BusinessConfig, db: sqlite3.Connection, metric,
         join_dims = list(dict.fromkeys([dim] + list(base_join_dims or [])))
         tasks.append((row, dim, join_dims))
 
+    rf_list = [str(c).strip() for c in (row_filters or ()) if str(c).strip()]
+    if rf_list:
+        # fail-closed：逐维度检查行级过滤谓词的别名在该维度的 JOIN 上下文里是否存在；
+        # 不能生效的维度明确跳过并写 reason，绝不拿全量历史序列充当该角色的显著性。
+        checked = []
+        for row, dim, join_dims in tasks:
+            try:
+                _check_row_filters(metric_source(cfg, metric, join_dims), rf_list)
+                checked.append((row, dim, join_dims))
+            except AttributionAccessError as e:
+                row["surprise_note"] = str(e)
+        tasks = checked
+
     def _one(task):
         row, dim, join_dims = task
         conn, own = db, False
@@ -532,7 +656,7 @@ def _annotate_surprise(cfg: BusinessConfig, db: sqlite3.Connection, metric,
         try:
             seg_z, why = _segment_surprise(cfg, conn, metric, dim, join_dims,
                                            row["delta"], cur_win, prev_win, comp,
-                                           path_wheres)
+                                           path_wheres, row_filters=rf_list)
             return row, seg_z, why
         except Exception as e:  # noqa: BLE001
             # 单维失败只影响该维标注：显式给原因，不阻塞主归因、不让异常吞掉
@@ -585,33 +709,54 @@ def analyze(cfg: BusinessConfig, db: sqlite3.Connection, metric_key: str,
             current_spec: str, previous_spec: Optional[str] = None,
             dims: Optional[List[str]] = None,
             threshold_pct: float = 0.05,
-            comparison: Optional[str] = None) -> Dict:
+            comparison: Optional[str] = None,
+            role: Optional[str] = None,
+            row_filters: Optional[Sequence[str]] = None) -> Dict:
     """归因拆解主入口。
 
-    当 |change_pct| >= threshold 时才展开维度归因，否则只报波动。
+    |change_pct| >= threshold 时才展开维度归因，否则只报波动。
     ``comparison`` 显式指定比较基期：``"yoy"`` 同比（去年同期）/ ``"mom"`` 环比（默认）。
+    ``role`` / ``row_filters``：行级权限（RLS-lite）——与取数/编译链同一份谓词，
+    注入到归因链的**每一条**查询（总额、维度拆解、量价分解、分段显著性、日序列门控）；
+    谓词无法在该指标取数范围生效时 fail-closed 返回 ok=False，绝不给全量归因。
     """
     m = cfg.metrics.get(metric_key)
     if not m or db is None:
         return {"ok": False, "reason": "指标或数据库不可用"}
 
     dims = [d for d in (dims or ["dt"]) if d in cfg.dimensions]
+    rf = _resolve_row_filters(cfg, role, row_filters)
+    if rf:
+        # 归因的所有查询共用 metric_source(cfg, m, dims) 这一套 FROM/JOIN 上下文
+        # （总额、并按 dims 拆解、量价分解的比率指标），先统一校验行级过滤别名是否可生效。
+        try:
+            _check_row_filters(metric_source(cfg, m, dims), rf)
+        except AttributionAccessError as e:
+            return {"ok": False, "metric": metric_key, "metric_name": m.name,
+                    "reason": str(e), "rls_blocked": True, "dims": []}
     asof = _now()
-    cur_win = _resolve_window(current_spec, asof)
-    c0, c1 = _quote(cur_win)
     comp = comparison_mode(comparison, previous_spec, current_spec)
-    if previous_spec:
-        prev_win = _resolve_window(previous_spec, asof)
-        prev_spec = previous_spec
-    else:
-        prev_win = _previous_window(current_spec, asof, comp)
-        prev_spec = _prev_label(current_spec, asof, comp)
+    try:
+        cur_win = _resolve_window(current_spec, asof)
+        if previous_spec:
+            prev_win = _resolve_window(previous_spec, asof)
+            prev_spec = previous_spec
+        else:
+            prev_win = _previous_window(current_spec, asof, comp)
+            prev_spec = _prev_label(current_spec, asof, comp)
+    except TimeSpecError as e:
+        # 无法识别的时间语义 → fail-closed 拒绝（不再静默落到"最近30天"查错窗口）
+        return {"ok": False, "metric": metric_key, "metric_name": m.name,
+                "reason": str(e), "time_spec_error": True, "dims": []}
+    c0, c1 = _quote(cur_win)
     p0, p1 = _quote(prev_win)
 
     cur_total, cur_err = _scalar_checked(
-        db, f"SELECT {m.metric_expr} AS v\n{metric_source(cfg, m, dims)}\n{_time_where(m.where_core, c0, c1)}")
+        db, f"SELECT {m.metric_expr} AS v\n{metric_source(cfg, m, dims)}\n"
+            f"{_time_where(m.where_core, c0, c1, rf)}")
     prev_total, prev_err = _scalar_checked(
-        db, f"SELECT {m.metric_expr} AS v\n{metric_source(cfg, m, dims)}\n{_time_where(m.where_core, p0, p1)}")
+        db, f"SELECT {m.metric_expr} AS v\n{metric_source(cfg, m, dims)}\n"
+            f"{_time_where(m.where_core, p0, p1, rf)}")
     if cur_err or prev_err:
         # 查询**失败** ≠ 无数据：如实报错，不要伪装成"某期无结果"。
         return {"ok": False, "metric": metric_key, "metric_name": m.name,
@@ -670,7 +815,7 @@ def analyze(cfg: BusinessConfig, db: sqlite3.Connection, metric_key: str,
     def _split(dim: str, start: str, end: str) -> Tuple[Dict, Optional[str]]:
         frag = cfg.dimensions[dim].sql_fragment
         sql = (f"SELECT {frag} AS d, {m.metric_expr} AS v\n{metric_source(cfg, m, dims)}\n"
-               f"{_time_where(m.where_core, start, end)}\nGROUP BY {frag}")
+               f"{_time_where(m.where_core, start, end, rf)}\nGROUP BY {frag}")
         if not db_path:
             return {}, None
         wc = sqlite3.connect(db_path)
@@ -748,7 +893,7 @@ def analyze(cfg: BusinessConfig, db: sqlite3.Connection, metric_key: str,
 
     # 比率/均值类指标：分段 delta 不成占比，但可以给**量价/结构分解**（先重建校验再给结论）
     dec = _ratio_decomposition(cfg, db_path, m, dims, (c0, c1), (p0, p1),
-                               prev_total, cur_total) if unreliable else None
+                               prev_total, cur_total, row_filters=rf) if unreliable else None
     if dec:
         result["ratio_decomposition"] = dec
 
@@ -774,7 +919,7 @@ def analyze(cfg: BusinessConfig, db: sqlite3.Connection, metric_key: str,
     # ---- 分段显著性标注（只加字段，|delta| 贡献量排序不变）----
     surprise_meta, abnormal = _annotate_surprise(cfg, db, m, result, dims,
                                                  cur_win, prev_win, comp,
-                                                 db_path=db_path)
+                                                 db_path=db_path, row_filters=rf)
     if surprise_meta:
         result["surprise_meta"] = surprise_meta
     if abnormal:
@@ -784,10 +929,14 @@ def analyze(cfg: BusinessConfig, db: sqlite3.Connection, metric_key: str,
     # 只在"可加指标 + 判定异常"时计算，且只用于**抑制**噪声告警，不用来"证明"波动存在。
     if is_abnormal and is_additive(m) and db_path:
         try:
-            sig = significance_test(daily_series(cfg, db_path, m, c0, c1),
-                                    daily_series(cfg, db_path, m, p0, p1))
+            sig = significance_test(
+                daily_series(cfg, db_path, m, c0, c1, row_filters=rf),
+                daily_series(cfg, db_path, m, p0, p1, row_filters=rf))
             if sig.get("tested"):
                 result["significance"] = sig
+        except AttributionAccessError as e:
+            # 日序列查询（无维度上下文）无法施加行级过滤 → 不能拿全量序列做检验，明确说明
+            result["significance_note"] = f"统计门控未计算：{e}"
         except Exception:  # noqa: BLE001
             pass
     return result
@@ -839,7 +988,9 @@ def _additivity_check(change: float, delta: Dict) -> Dict:
 def drill(cfg: BusinessConfig, db: sqlite3.Connection, metric_key: str,
           current_spec: str, path: List[Dict], next_dims: Optional[List[str]] = None,
           previous_spec: Optional[str] = None, threshold_pct: float = 0.05,
-          comparison: Optional[str] = None) -> Dict:
+          comparison: Optional[str] = None,
+          role: Optional[str] = None,
+          row_filters: Optional[Sequence[str]] = None) -> Dict:
     """**逐层下钻**：沿某个维度值继续拆解，回答"为什么这个州跌了"。
 
     真实分析是一条链，而不是单点：
@@ -864,17 +1015,38 @@ def drill(cfg: BusinessConfig, db: sqlite3.Connection, metric_key: str,
     cand = list(next_dims) if next_dims is not None \
         else [d for d in m.support_dims if d not in used]
 
+    # ---- 行级权限（RLS-lite，fail-closed）----
+    # 下钻查询有两套 JOIN 上下文：路径合计（仅路径维度）与逐维拆分（路径维度 + 候选维度）。
+    # 两套都必须能施加行级过滤，否则拒绝（不能对受限角色返回全量下钻数据）。
+    rf = _resolve_row_filters(cfg, role, row_filters)
+    path_dims = [seg.get("dim") for seg in (path or [])
+                 if seg.get("dim") in cfg.dimensions]
+    if rf:
+        try:
+            _check_row_filters(metric_source(cfg, m, path_dims), rf)
+            if cand:
+                _check_row_filters(metric_source(
+                    cfg, m, list(dict.fromkeys(path_dims + list(cand)))), rf)
+        except AttributionAccessError as e:
+            return {"ok": False, "metric": metric_key, "metric_name": m.name,
+                    "reason": str(e), "rls_blocked": True, "path": list(path or []),
+                    "path_desc": " → ".join(
+                        f"{_dim_name(cfg, p.get('dim'))}={_dim_label(cfg, p.get('dim'), p.get('value'))}"
+                        for p in (path or [])) or "（全局）",
+                    "dims": [], "top_contributors": [], "next_dims": cand}
+
     # 把下钻路径变成过滤条件：f"{dim} = '{value}'"
     # 复用 compiler 的过滤渲染，保证与主查询同一套写法
     from .compiler import render_filter
 
     def _path_where(start: str, end: str) -> List[str]:
-        """当前下钻路径 + 时间窗的 WHERE 片段（拆分查询与路径合计共用，保证同一套写法）。"""
+        """当前下钻路径 + 行级过滤 + 时间窗的 WHERE 片段（拆分查询与路径合计共用）。"""
         wheres = [m.where_core] if m.where_core not in ("", "1=1") else []
         for seg in (path or []):
             d, v = seg.get("dim"), seg.get("value")
             if d in cfg.filter_templates:
                 wheres.append(render_filter(cfg, d, v))
+        wheres.extend(rf)      # 行级过滤：与取数/analyze 同一份谓词
         wheres.append(f"o.order_purchase_timestamp >= {start} AND "
                       f"o.order_purchase_timestamp < {end}")
         return wheres
@@ -912,15 +1084,20 @@ def drill(cfg: BusinessConfig, db: sqlite3.Connection, metric_key: str,
             return 0.0, str(e)
 
     asof = _now()
-    cur_win = _resolve_window(current_spec, asof)
-    c0, c1 = _quote(cur_win)
     comp = comparison_mode(comparison, previous_spec, current_spec)
-    if previous_spec:
-        prev_win = _resolve_window(previous_spec, asof)
-        prev_spec = previous_spec
-    else:
-        prev_win = _previous_window(current_spec, asof, comp)
-        prev_spec = _prev_label(current_spec, asof, comp)
+    try:
+        cur_win = _resolve_window(current_spec, asof)
+        if previous_spec:
+            prev_win = _resolve_window(previous_spec, asof)
+            prev_spec = previous_spec
+        else:
+            prev_win = _previous_window(current_spec, asof, comp)
+            prev_spec = _prev_label(current_spec, asof, comp)
+    except TimeSpecError as e:
+        return {"ok": False, "metric": metric_key, "metric_name": m.name,
+                "reason": str(e), "time_spec_error": True, "path": list(path or []),
+                "dims": [], "top_contributors": [], "next_dims": cand}
+    c0, c1 = _quote(cur_win)
     p0, p1 = _quote(prev_win)
 
     out = {
@@ -986,7 +1163,8 @@ def drill(cfg: BusinessConfig, db: sqlite3.Connection, metric_key: str,
         _surp_db_path = None
     surprise_meta, abnormal = _annotate_surprise(cfg, db, m, out, path_dims,
                                                  cur_win, prev_win, comp,
-                                                 path=path, db_path=_surp_db_path)
+                                                 path=path, db_path=_surp_db_path,
+                                                 row_filters=rf)
     if surprise_meta:
         out["surprise_meta"] = surprise_meta
     if abnormal:
@@ -1083,7 +1261,62 @@ def _contribution_scattered(att: Dict, spread_frac: float = 0.6) -> bool:
     return abs(float(share)) < spread_frac
 
 
-def decide_drill(att: Dict, question: str, llm=None) -> Dict:
+def _valid_llm_drill_target(att: Dict, dim, value, cfg: Optional[BusinessConfig] = None
+                             ) -> Optional[str]:
+    """校验 LLM 给出的下钻目标 (dim, value)；合法返回 None，否则返回拒绝原因。
+
+    LLM 只负责"挑一个方向"，挑出来的目标必须落在**登记白名单**内：
+      1. dim 必须是语义层登记的维度 + 该指标 support_dims 支持 + 有路径过滤模板
+         （否则 drill 会静默跳过不认识的维度/不给过滤，把全局结果当作子集返回）；
+      2. 该维度已经在本轮归因结果里拆过 → value 必须是真实分段 key；
+      3. 该维度没拆过但配置声明了取值域（dimension.labels / filter_values）→ 也要落在取值域内。
+    值仍由 compiler.render_filter 做字面量转义，本函数只负责白名单判定。
+    """
+    if not isinstance(dim, str) or not dim.strip():
+        return "dim 必须是非空字符串"
+    if not isinstance(value, str) or not value.strip():
+        return "value 必须是非空字符串"
+    if len(value) > 100:
+        return "value 过长"
+    if cfg is not None:
+        if dim not in cfg.dimensions:
+            return f"维度「{dim}」未在语义层登记"
+        if dim not in (cfg.filter_templates or {}):
+            return f"维度「{dim}」没有可用的路径过滤模板"
+        m_cfg = cfg.metrics.get(att.get("metric") or "")
+        if m_cfg is not None and m_cfg.support_dims and dim not in m_cfg.support_dims:
+            return f"指标「{m_cfg.key}」不支持按维度「{dim}」拆解"
+    row = next((r for r in (att.get("dims") or [])
+                if isinstance(r, dict) and r.get("dim") == dim), None)
+    if row is not None:
+        keys = set((row.get("delta") or {}).keys())
+        if keys and value not in keys:
+            return f"取值「{value}」不在维度「{dim}」的当期/上期真实分段内"
+    elif cfg is not None:
+        d = cfg.dimensions.get(dim)
+        labels = getattr(d, "labels", None) or {}
+        fv = (((cfg.matcher_keywords or {}).get("filter_values") or {}).get(dim) or [])
+        domain = {str(x) for x in labels.keys()} | {str(x) for x in fv}
+        if domain and value not in domain:
+            return f"取值「{value}」不在维度「{dim}」的登记取值域内"
+    return None
+
+
+def _valid_llm_switch_dim(att: Dict, dim, cfg: Optional[BusinessConfig] = None) -> Optional[str]:
+    """校验 LLM 给出的换维目标；合法返回 None，否则返回拒绝原因。"""
+    if not isinstance(dim, str) or not dim.strip():
+        return "dim 必须是非空字符串"
+    if cfg is not None:
+        if dim not in cfg.dimensions:
+            return f"维度「{dim}」未在语义层登记"
+        m_cfg = cfg.metrics.get(att.get("metric") or "")
+        if m_cfg is not None and m_cfg.support_dims and dim not in m_cfg.support_dims:
+            return f"指标「{m_cfg.key}」不支持按维度「{dim}」拆解"
+    return None
+
+
+def decide_drill(att: Dict, question: str, llm=None,
+                 cfg: Optional[BusinessConfig] = None) -> Dict:
     """Agent 决策"下一步该往哪拆"（真 Agent 决策，规则兜底）。
 
     返回 {"action": "drill" | "switch_dim" | "factorize" | "none",
@@ -1098,7 +1331,8 @@ def decide_drill(att: Dict, question: str, llm=None) -> Dict:
       2. 规则地板（确定性）：**没有追问语气就不是一次追问** —— 用户在看一个数/做对比，
          不该被"顺手拆一下"，这一层直接 none，不花 token 也不引入 LLM 的抖动；
       3. LLM 判断（花 token）：真实的追问（"为什么/那…呢/继续/换个角度"）里，
-         "往哪儿拆、要不要换讲法"才是判断力该出场的地方。
+         "往哪儿拆、要不要换讲法"才是判断力该出场的地方；LLM 选的 dim/value
+         必须过白名单校验（见 `_valid_llm_drill_target`），越界回退规则建议。
     """
     top = (att.get("top_contributors") or [])
     q = str(question or "")
@@ -1190,21 +1424,51 @@ def decide_drill(att: Dict, question: str, llm=None) -> Dict:
            "decision_source": "llm"}
     if action == "drill":
         nxt = next_drill_suggestion(att) or {}
-        out["path"] = [{"dim": obj.get("dim") or nxt.get("dim") or top[0].get("dim", ""),
-                        "value": obj.get("value") or nxt.get("value") or top[0].get("key", "")}]
+        _dim, _val = obj.get("dim"), obj.get("value")
+        if _dim is None and _val is None:
+            # LLM 未显式指定目标 → 沿用确定性建议（不是越界）
+            out["path"] = [{"dim": nxt.get("dim") or top[0].get("dim", ""),
+                            "value": nxt.get("value") or top[0].get("key", "")}]
+        else:
+            why = _valid_llm_drill_target(att, _dim, _val, cfg=cfg)
+            if why:
+                # 白名单门控：LLM 选的 dim/value 越界/不存在 → 拒绝该步，回退规则建议
+                fb = dict(rule)
+                fb["reason"] = (f"[白名单门控] LLM 下钻目标被拒（{why}），回退规则建议。"
+                                f"原判据：{(obj.get('reason') or '')[:60]}")
+                fb["decision_source"] = "rule"
+                fb["gated_from"] = "drill"
+                return fb
+            out["path"] = [{"dim": _dim, "value": _val}]
     elif action == "switch_dim":
-        out["dim"] = obj.get("dim") or top[0].get("dim", "")
+        _dim = obj.get("dim")
+        if _dim is None or (isinstance(_dim, str) and not _dim.strip()):
+            out["dim"] = top[0].get("dim", "")
+        else:
+            why = _valid_llm_switch_dim(att, _dim, cfg=cfg)
+            if why:
+                fb = dict(rule)
+                fb["reason"] = (f"[白名单门控] LLM 换维目标被拒（{why}），回退规则建议。"
+                                f"原判据：{(obj.get('reason') or '')[:60]}")
+                fb["decision_source"] = "rule"
+                fb["gated_from"] = "switch_dim"
+                return fb
+            out["dim"] = _dim
     return out
 
 
 def factorize(cfg: BusinessConfig, db: sqlite3.Connection, metric_key: str,
               current_spec: str, previous_spec: Optional[str] = None,
-              comparison: Optional[str] = None) -> Dict:
+              comparison: Optional[str] = None,
+              role: Optional[str] = None,
+              row_filters: Optional[Sequence[str]] = None) -> Dict:
     """乘法因子分解：把指标变化拆给构成它的因子（如 GMV=订单量×客单价）。
 
     三部分分摊（对差异做微积分分解）：
         因子A贡献 = B基期 × ΔA；因子B贡献 = A基期 × ΔB；交互项 = ΔA × ΔB。
     回报每个因子的 当期/上期/变化/变化率/占总变动占比，可直接回答"跌来自单量还是客单价"。
+    ``role`` / ``row_filters``：行级权限谓词必须同时作用于主指标与每个因子指标，
+    任一因子无法施加行级过滤即整体拒绝（否则会把全量因子与受限角色混着比）。
     """
     factors = _FACTOR_MAP.get(metric_key)
     if not factors:
@@ -1214,30 +1478,46 @@ def factorize(cfg: BusinessConfig, db: sqlite3.Connection, metric_key: str,
     if not m:
         return {"ok": False, "reason": "未知指标"}
 
+    rf = _resolve_row_filters(cfg, role, row_filters)
+    if rf:
+        for _k in [metric_key] + [k for k, _ in factors]:
+            _fm = cfg.metrics.get(_k)
+            if _fm is None:
+                continue
+            try:
+                _check_row_filters(metric_source(cfg, _fm, []), rf)
+            except AttributionAccessError as e:
+                return {"ok": False, "metric": metric_key, "metric_name": m.name,
+                        "reason": str(e), "rls_blocked": True}
+
     def _total(k: str, start: str, end: str):
         fm = cfg.metrics.get(k)
         if fm is None:
             return None
         sql = (f"SELECT {fm.metric_expr} AS v\n{metric_source(cfg, fm, [])}\n"
-               f"{_time_where(fm.where_core, start, end)}")
+               f"{_time_where(fm.where_core, start, end, rf)}")
         return _scalar(db, sql)
 
     asof = _now()
-    cur_win = _resolve_window(current_spec, asof)
-    c0, c1 = _quote(cur_win)
     comp = comparison_mode(comparison, previous_spec, current_spec)
-    if previous_spec:
-        prev_win = _resolve_window(previous_spec, asof)
-        prev_spec = previous_spec
-    else:
-        prev_win = _previous_window(current_spec, asof, comp)
-        prev_spec = _prev_label(current_spec, asof, comp)
+    try:
+        cur_win = _resolve_window(current_spec, asof)
+        if previous_spec:
+            prev_win = _resolve_window(previous_spec, asof)
+            prev_spec = previous_spec
+        else:
+            prev_win = _previous_window(current_spec, asof, comp)
+            prev_spec = _prev_label(current_spec, asof, comp)
+    except TimeSpecError as e:
+        return {"ok": False, "metric": metric_key, "metric_name": m.name,
+                "reason": str(e), "time_spec_error": True}
+    c0, c1 = _quote(cur_win)
     p0, p1 = _quote(prev_win)
 
     cur_gmv = _scalar(db, f"SELECT {m.metric_expr} AS v\n{metric_source(cfg, m, [])}\n"
-                          f"{_time_where(m.where_core, c0, c1)}")
+                          f"{_time_where(m.where_core, c0, c1, rf)}")
     prev_gmv = _scalar(db, f"SELECT {m.metric_expr} AS v\n{metric_source(cfg, m, [])}\n"
-                           f"{_time_where(m.where_core, p0, p1)}")
+                           f"{_time_where(m.where_core, p0, p1, rf)}")
     if cur_gmv is None or prev_gmv is None:
         return {"ok": False, "reason": "指标当期或上期无结果"}
 

@@ -7,6 +7,8 @@ sqlpa.business.metric_config
 """
 from __future__ import annotations
 
+import copy
+import threading
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, List, Optional
@@ -14,6 +16,29 @@ from typing import Dict, List, Optional
 import yaml
 
 _DEFAULT = Path(__file__).resolve().parent / "business_config.yaml"
+
+# 解析结果缓存：键 = (配置文件绝对路径, mtime_ns, size)。
+# 为什么缓存：load_config 每次调用都要解析整份 YAML（~25ms），而它是 /api/metrics、
+# 每个取数/分析请求都要走的路径。/api/metrics 的 P50 曾因此高到 ~44ms。
+# 为什么按 mtime+size 失效：指标中心写入 / 手工改配置后文件签名即变，新配置立即生效
+# （无脏缓存风险）；每次命中返回**深拷贝**，调用方原地改返回对象不会污染缓存。
+_CFG_CACHE: Dict[tuple, "BusinessConfig"] = {}
+_CFG_CACHE_LOCK = threading.Lock()
+_CFG_CACHE_MAX = 16
+
+
+def _file_signature(p: Path) -> Optional[tuple]:
+    try:
+        st = p.stat()
+    except OSError:
+        return None
+    return (str(p.resolve()), st.st_mtime_ns, st.st_size)
+
+
+def clear_config_cache() -> None:
+    """清空配置缓存（测试/运维显式重置用）。正常情况下按文件签名自动失效。"""
+    with _CFG_CACHE_LOCK:
+        _CFG_CACHE.clear()
 
 
 @dataclass
@@ -148,7 +173,20 @@ def _resolve_filter_values(mk: Dict, value_provider) -> Dict:
 
 
 def load_config(path: str | Path | None = None, value_provider=None) -> BusinessConfig:
+    """加载业务语义层配置。
+
+    默认按文件签名 (路径, mtime_ns, size) 缓存解析结果；命中或写入缓存时都返回
+    **深拷贝**（调用方可能原地修改返回对象——如测试往 cfg.metrics 里塞临时指标——
+    必须与缓存隔离，防止污染后续调用）。传 value_provider 时不缓存：取值域来自
+    调用方提供的外部数据源，不能跨调用复用（缓存键里没有它）。
+    """
     p = Path(path or _DEFAULT)
+    sig = _file_signature(p) if value_provider is None else None
+    if sig is not None:
+        with _CFG_CACHE_LOCK:
+            cached = _CFG_CACHE.get(sig)
+        if cached is not None:
+            return copy.deepcopy(cached)
     data = yaml.safe_load(open(p, encoding="utf-8")) or {}
     metrics = {}
     for m in data.get("metrics", []):
@@ -200,6 +238,13 @@ def load_config(path: str | Path | None = None, value_provider=None) -> Business
         k = cfg.derived_key(d)
         if k:
             cfg.derived_metrics[k] = d
+    if sig is not None:
+        with _CFG_CACHE_LOCK:
+            if len(_CFG_CACHE) >= _CFG_CACHE_MAX:
+                _CFG_CACHE.clear()
+            _CFG_CACHE[sig] = cfg
+        # 缓存持有原件，调用方拿副本（原地修改不会污染缓存）
+        return copy.deepcopy(cfg)
     return cfg
 
 

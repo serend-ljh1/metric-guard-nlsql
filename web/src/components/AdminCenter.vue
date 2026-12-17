@@ -2,7 +2,7 @@
 // 系统管理（admin）：数据源注册 / 用户管理 / 审计与存储事实。
 // 这三块后端端点早已存在或本轮补齐，但前端没有入口；把管理面接出来，
 // 让"换库、建号、查审计"都能在页面上完成，而不必改 YAML 或写脚本。
-// 所有写操作仍是 admin-only（服务端 403 兜底），口令只写不读。
+// 所有写操作仍是 admin-only（服务端 403 兜底），密码只写不读。
 import { ref, onMounted } from 'vue'
 import { authHeaders, authUser } from '../auth'
 
@@ -144,7 +144,7 @@ onMounted(loadAll)
     <p v-if="msg" class="msg">{{ msg }}</p>
 
     <section class="card">
-      <h2>数据源注册<span class="n">（{{ ds.length }} 个 · 口令只写不读）</span></h2>
+      <h2>数据源注册<span class="n">（{{ ds.length }} 个 · 密码只写不读）</span></h2>
       <div class="grid">
         <label>id<input v-model="dsForm.id" class="q small" placeholder="留空自动生成" /></label>
         <label>名称<input v-model="dsForm.name" class="q small" placeholder="如 报表库" /></label>
@@ -158,7 +158,7 @@ onMounted(loadAll)
         <label>主机<input v-model="dsForm.host" class="q small" placeholder="SQLite 留空" /></label>
         <label>端口<input v-model="dsForm.port" class="q small" placeholder="缺省 3306/5432" /></label>
         <label>用户<input v-model="dsForm.user" class="q small" /></label>
-        <label>口令<input v-model="dsForm.password" type="password" class="q small" /></label>
+        <label>密码<input v-model="dsForm.password" type="password" class="q small" /></label>
         <label>库名 / 文件路径<input v-model="dsForm.database" class="q small" /></label>
         <label>超时（秒）<input v-model="dsForm.timeout" type="number" min="1" max="30" class="q small" /></label>
       </div>
@@ -183,7 +183,7 @@ onMounted(loadAll)
       <h2>用户管理<span class="n">（{{ users.length }} 个账号 · 不可改自己 / 不可移除最后一个 admin）</span></h2>
       <div class="grid">
         <label>用户名<input v-model="userForm.username" class="q small" placeholder="如 alice" /></label>
-        <label>初始口令<input v-model="userForm.password" type="password" class="q small" placeholder="≥8 位且含字母数字" /></label>
+        <label>初始密码<input v-model="userForm.password" type="password" class="q small" placeholder="≥8 位且含字母数字" /></label>
         <label>角色
           <select v-model="userForm.role" class="q small">
             <option value="analyst">analyst</option>
@@ -204,8 +204,8 @@ onMounted(loadAll)
           <button class="ghost tiny" :disabled="busy" @click="patchUser(u, { active: !u.active }, `已${u.active ? '停用' : '启用'}：${u.username}`)">
             {{ u.active ? '停用' : '启用' }}
           </button>
-          <input v-model="resetPwd[u.username]" type="password" class="q tiny" placeholder="新口令" />
-          <button class="ghost tiny" :disabled="busy" @click="patchUser(u, { password: resetPwd[u.username] || '' }, `已重置口令：${u.username}`)">重置</button>
+          <input v-model="resetPwd[u.username]" type="password" class="q tiny" placeholder="新密码" />
+          <button class="ghost tiny" :disabled="busy" @click="patchUser(u, { password: resetPwd[u.username] || '' }, `已重置密码：${u.username}`)">重置</button>
           <button class="ghost tiny" :disabled="busy" @click="delUser(u)">删除</button>
         </div>
       </div>

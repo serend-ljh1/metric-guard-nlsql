@@ -72,9 +72,9 @@ class _FakeAnalyze:
         self.calls = []
 
     def __call__(self, cfg, db, metric, current_spec=None, dims=None,
-                 threshold_pct=0.05, comparison=None):
+                 threshold_pct=0.05, comparison=None, role=None, row_filters=None):
         self.calls.append({"metric": metric, "spec": current_spec, "dims": dims,
-                           "comparison": comparison})
+                           "comparison": comparison, "role": role})
         return {"ok": True, "is_abnormal": self.abnormal, "metric": metric,
                 "change_pct": -0.2 if self.abnormal else 0.01,
                 "sql": "SELECT 1", "dims": []}

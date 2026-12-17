@@ -186,7 +186,10 @@ def verify(record_id: str, cfg, db, db_path: Optional[str] = None,
         r = attribution.analyze(cfg, db, metric, current_spec=time_spec,
                                 dims=(rec.get("dims") or None),
                                 threshold_pct=threshold_pct,
-                                comparison=comparison)
+                                comparison=comparison,
+                                # 重跑验证沿用建单时的角色范围（异常工单为 admin）；
+                                # 行级权限谓词与取数/归因同源，避免验证口径被放大
+                                role=rec.get("username") or "admin")
     except Exception as e:  # noqa: BLE001
         return {"ok": False, "reason": f"重跑失败：{type(e).__name__}: {e}",
                 "record_id": record_id}

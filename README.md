@@ -168,7 +168,7 @@
 | 🛠️ 治理 / 复核看板（Vue3） | **前端页签**：并发拉取口径冲突 / HITL 待办 / **SLA 超期升级** / 口径确认记录 / 订阅规则五格展示（含 admin「SLA 巡检」按钮） |
 | 💼 我的工作台（Vue3 + API） | **前端页签**：查询历史（按调用者隔离）+ 收藏（**可一键复跑**回填分析台）+ 反馈（👍/👎 + 备注）+ **admin 坏例标注闭环**：`GET /api/feedback/export` 导出**待标注候选集**（gold 全空、不落盘）→ 页面填 `expect`/`metric`/`dims`/`note`（`POST /api/feedback/annotations`，后端校验取值域与登记）→ `GET /api/feedback/annotations/export` 导出评测集同构 JSONL → `python tools/merge_annotations.py --input <file>`（默认 dry-run，去重+备份，`--apply` 才写）。**系统不推断真值** |
 | ⚙️ 指标中心（Vue3 + API，写操作限 admin） | `metric_store` 的指标/维度/别名增删改与校验，经 `POST /api/metrics/upsert`、`DELETE /api/metrics/{key}`、`POST /api/metrics/dimensions/upsert`、`DELETE /api/metrics/dimensions/{key}`、`POST /api/metrics/aliases`、`DELETE /api/metrics/aliases/{name}` 暴露；**新增前端页签「指标中心」**：列表回显完整口径定义（`from_clause`/`where_core`/`join_clause`/`weight_metric`/`labels` 等，编辑保存不丢字段）、表单增删改、口径版本历史与回滚（回滚仅 admin） |
-| 🔐 登录与身份（API + 独立认证页） | `POST /api/auth/login`（口令校验→签发随机会话 token）、`POST /api/auth/register`（自助注册，**角色强制 analyst**、请求体 `role` 无效，注册即登录）、`POST /api/auth/logout`（即时撤销）、`GET /api/auth/me`；**登录失败锁定**（按用户名连续失败 `SQLPA_LOGIN_MAX_FAILS` 默认 5 次 → 锁 `SQLPA_LOGIN_LOCK_SECONDS` 默认 300 秒，成功登录清零，锁定期间即使口令正确也 429）；**多设备会话管理**：`GET /api/auth/sessions` 列出有效会话（仅 8 位指纹，不返回 token 明文，标记 current）、`DELETE /api/auth/sessions` 登出所有设备（撤销该用户名下全部会话，含本次）；admin 另有 `GET/POST /api/users`、`PATCH /api/users/{name}`（改角色/停用/重置口令）、`DELETE /api/users/{name}`：最小口令策略（≥8 位且含字母数字）、不可改自己、不可移除最后一个可用 admin、删号即撤销其会话；前端先过**独立登录/注册页**（账号口令 / 注册 / API 凭据 / 访客进入），进入后所有请求带 `X-API-Token`，顶栏提供「退出登录 / 登出所有设备」 |
+| 🔐 登录与身份（API + 独立认证页） | `POST /api/auth/login`（口令校验→签发随机会话 token）、`POST /api/auth/register`（自助注册，**角色强制 analyst**、请求体 `role` 无效，注册即登录）、`POST /api/auth/logout`（即时撤销）、`GET /api/auth/me`；**登录失败锁定**（按用户名连续失败 `SQLPA_LOGIN_MAX_FAILS` 默认 5 次 → 锁 `SQLPA_LOGIN_LOCK_SECONDS` 默认 300 秒，成功登录清零，锁定期间即使口令正确也 429）；**多设备会话管理**：`GET /api/auth/sessions` 列出有效会话（仅 8 位指纹，不返回 token 明文，标记 current）、`DELETE /api/auth/sessions` 登出所有设备（撤销该用户名下全部会话，含本次）；admin 另有 `GET/POST /api/users`、`PATCH /api/users/{name}`（改角色/停用/重置口令）、`DELETE /api/users/{name}`：最小口令策略（≥8 位且含字母数字）、不可改自己、不可移除最后一个可用 admin、删号即撤销其会话；前端先过**独立登录/注册页**（账号口令 / 注册 / 访客进入；静态 `SQLPA_API_TOKENS` 仅作服务凭据供脚本/CI 在请求头 `X-API-Token` 携带，登录页不暴露入口），进入后所有请求带 `X-API-Token`，顶栏提供「退出登录 / 登出所有设备」 |
 | 💼 业务取数（API + 页面） | `POST /api/query`：口径内→配置公式硬约束（🛡️认证）；口径外→明确拒绝并给出可操作原因；`POST /api/query/csv` 返回 **CSV 附件流**（不落盘、不接受路径参数）；分析台新增「同步取数」卡片：直接取数 + 下载 CSV（不走六阶段分析） |
 | 🧭 多 Agent 分析（API） | `POST /api/analyze`、`/api/analyze/stream`、`/api/analyze/report`：六 Agent 编排 + SSE + 报告导出（Word 走文件流） |
 | 📈 指标口径治理（API） | `GET /api/governance/conflicts`（冲突检测）、`GET /api/metrics/history`（变更历史）、`GET /api/metrics/lineage`（表/列血缘）、`POST /api/metrics/rollback`（回滚，仅 admin） |
@@ -262,14 +262,17 @@ start_web.bat        # 前端 http://localhost:5173
 或手动：`.venv\Scripts\python.exe -m uvicorn api:app --port 8000` + 在 `web/` 下 `npm run dev`。
 前端在 **5173** 打开后，输入「2018年6月 GMV 为什么比上月跌？」即可看到六 Agent 流式执行 + 归因可视化 + 决策闭环。
 
-> 也可用容器一键部署完整前后端：`docker compose up`，随后访问 `http://localhost:8080`。
+> 也可用容器一键部署完整前后端：`docker compose up -d`，随后访问 `http://localhost:8080`。
+> 镜像基于 `python:3.12-slim`、非 root 运行并带健康检查；状态目录 `/app/data` 挂命名卷 `sqlpa_data`
+> （`docker compose down` 重建容器不丢用户/会话/审计/HITL/报告，`down -v` 才清空）；web 等 api 健康后再启动。
 >
-> 🔐 **登录 / 注册**：前端启动后先进入独立认证页；可注册 analyst 账号、用账号口令登录、粘贴静态 API 凭据，
+> 🔐 **登录 / 注册**：前端启动后先进入独立认证页；可注册 analyst 账号、用账号口令登录，
 > 后端未启用鉴权时点「以访客身份进入」即可演示（默认最小权限 analyst）。
-> 需要"审计记到人"用真实账号登录；需要管理员则显式设 `SQLPA_BOOTSTRAP_ADMIN_USER/PASSWORD`，
-> 或沿用 `SQLPA_API_TOKENS="tokenA:admin,tokenB:analyst"` 静态凭据。
+> 需要"审计记到人"用真实账号登录；需要管理员则显式设 `SQLPA_BOOTSTRAP_ADMIN_USER/PASSWORD`。
+> 静态 `SQLPA_API_TOKENS="tokenA:admin,tokenB:analyst"` 是**服务凭据**（供脚本/CI/curl 在请求头 `X-API-Token` 携带），
+> 不作为登录页入口；浏览器端统一走账号登录（可注册 analyst，或由管理员建号）。
 >
-> ⚠️ **部署边界**：以上脚本与 `docker-compose.yml` 默认**单 worker** 启动。SQLite 已开 **WAL + busy_timeout**
+> ⚠️ **部署边界**：以上脚本与 `docker-compose.yml` 默认**单 worker** 启动（容器可用 `SQLPA_WORKERS` 调大，如 `SQLPA_WORKERS=2 docker compose up -d`）。SQLite 已开 **WAL + busy_timeout**
 > （`storage._conn()`，可用 `SQLPA_SQLITE_JOURNAL_MODE` / `SQLPA_SQLITE_BUSY_TIMEOUT_MS` 覆盖），会话记忆与限速计数均已落库：
 > 因此**各 worker 指向同一 `data/app.db`** 时，并发读写可用且状态一致（单进程重启亦可续）。
 > 存储后端由 `SQLPA_STORAGE_BACKEND` 声明（默认 `sqlite`，**目前仅实现 SQLite**；配成未实现的后端会立即报错，

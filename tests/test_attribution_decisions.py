@@ -290,7 +290,7 @@ def test_decision_layer_eats_raw_question_like_service(tmpdir_clean, business_mo
     sb = SqlSandbox(str(p), ExecConfig(max_rows=2000))
     seen = {}
 
-    def _spy(att, q, llm=None):
+    def _spy(att, q, llm=None, cfg=None):
         seen["q"] = q
         return {"action": "none", "reason": "spy", "decision_source": "rule"}
 

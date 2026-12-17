@@ -152,7 +152,7 @@ def main() -> int:
 
     report = {
         "suite": "sandbox_external_corpus",
-        "corpus": str(corpus_path),
+        "corpus": repo_relative(corpus_path),
         "corpus_sha256": _file_sha256(corpus_path),
         "corpus_size": len(corpus),
         "corpus_note": ("按 OWASP WSTG / CWE-89 / sqlmap tamper 类别 / 各库（Oracle/MSSQL/PG/MySQL）"

@@ -1,25 +1,53 @@
-# 一键启动：docker compose up  →  浏览器打开 http://localhost:8080 即可用
+# 一键启动：docker compose up -d  →  浏览器打开 http://localhost:8080 即可用
 #   web -> http://localhost:8080  (Nginx 托管 Vue3 前端，并把 /api 反代到 api:8000)
-#   api -> http://localhost:8000  (FastAPI 后端, /docs 有 Swagger)
+#   api -> http://localhost:8000  (FastAPI 后端, /docs 有 Swagger；非 root 运行)
 #
-# 前端在 web/ 里多阶段构建（Node 编译 dist → Nginx 托管），运行时不需要 Node，
-# 也不用手动 `npm run dev`。开发期若要热更新，仍可在 web/ 下本地 `npm run dev`。
+# 持久化：命名卷 sqlpa_data 挂在 api 的 /app/data —— 用户/会话/审计/HITL/报告/数据源配置
+# 都在卷里，`docker compose down` 再 `up`（重建容器）不会丢；`docker compose down -v` 才会清空。
+# 首次创建空卷时由镜像内容初始化（含样本库；旧卷/空卷由入口脚本从种子恢复）。
 #
-# 可选：把真实 Olist 库挂载进去覆盖样本库
-#   volumes: - ./data/olist/olist.db:/app/data/olist/olist.db:ro
+# 可选：把真实 Olist 全量库挂载进去覆盖样本库（只读；库文件须已在宿主机上）
+#   volumes:
+#     - ./data/olist/olist.db:/app/data/olist/olist.db:ro
+#
+# 多 worker：默认单 worker（登录失败锁定是进程内计数；SQLite WAL + busy_timeout 支持多 worker
+# 共享同一卷里的 app.db，需要横向并发时在 .env 或命令行设 SQLPA_WORKERS=2 再启动）：
+#   SQLPA_WORKERS=2 docker compose up -d
 services:
   api:
     build: .
+    restart: unless-stopped
     ports:
       - "8000:8000"
     env_file:
       - path: .env
         required: false
-    command: uvicorn api:app --host 0.0.0.0 --port 8000
+    volumes:
+      - sqlpa_data:/app/data
+    command: uvicorn api:app --host 0.0.0.0 --port 8000 --workers ${SQLPA_WORKERS:-1}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import sys,urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).status == 200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    security_opt:
+      - no-new-privileges:true
 
   web:
     build: ./web
+    restart: unless-stopped
     ports:
       - "8080:80"
     depends_on:
-      - api
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/ || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  sqlpa_data:

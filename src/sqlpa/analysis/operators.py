@@ -43,6 +43,9 @@ class OpContext:
     question: str = ""
     dims: List[str] = field(default_factory=list)
     comparison: Optional[str] = None   # "yoy" 同比 / "mom" 环比（默认）
+    # 行级权限（RLS-lite）：由调用方按当前角色解析，算子内部注入到每条归因查询；
+    # 规划器（LLM/规则）不能修改它 —— 与 ExecutorAgent 用同一份谓词。
+    row_filters: List[str] = field(default_factory=list)
 
     @property
     def allowed_dims(self) -> List[str]:
@@ -89,18 +92,21 @@ def _op_list_dims(ctx: OpContext, args: Dict) -> Dict:
 def _op_analyze(ctx: OpContext, args: Dict) -> Dict:
     return attribution.analyze(ctx.cfg, ctx.db, ctx.metric, current_spec=ctx.time_spec,
                                dims=args.get("dims"), threshold_pct=ctx.threshold_pct,
-                               comparison=ctx.comparison)
+                               comparison=ctx.comparison,
+                               row_filters=ctx.row_filters)
 
 
 def _op_drill(ctx: OpContext, args: Dict) -> Dict:
     return attribution.drill(ctx.cfg, ctx.db, ctx.metric, current_spec=ctx.time_spec,
                              path=args["path"], threshold_pct=ctx.threshold_pct,
-                             comparison=ctx.comparison)
+                             comparison=ctx.comparison,
+                             row_filters=ctx.row_filters)
 
 
 def _op_factorize(ctx: OpContext, args: Dict) -> Dict:
     return attribution.factorize(ctx.cfg, ctx.db, ctx.metric, current_spec=ctx.time_spec,
-                                 comparison=ctx.comparison)
+                                 comparison=ctx.comparison,
+                                 row_filters=ctx.row_filters)
 
 
 def _op_check_significance(ctx: OpContext, args: Dict) -> Dict:
@@ -118,12 +124,21 @@ def _op_check_significance(ctx: OpContext, args: Dict) -> Dict:
     if not db_path:
         return {"ok": False, "reason": "需要文件型数据库才能取日序列"}
     asof = attribution._now()
-    c0, c1 = attribution._quote(attribution._resolve_window(ctx.time_spec, asof))
-    p0, p1 = attribution._quote(attribution._previous_window(
-        ctx.time_spec, asof, ctx.comparison or attribution.COMPARISON_MOM))
-    sig = attribution.significance_test(
-        attribution.daily_series(ctx.cfg, db_path, m, c0, c1),
-        attribution.daily_series(ctx.cfg, db_path, m, p0, p1))
+    try:
+        c0, c1 = attribution._quote(attribution._resolve_window(ctx.time_spec, asof))
+        p0, p1 = attribution._quote(attribution._previous_window(
+            ctx.time_spec, asof, ctx.comparison or attribution.COMPARISON_MOM))
+    except attribution.TimeSpecError as e:
+        return {"ok": False, "reason": str(e), "time_spec_error": True}
+    try:
+        cur = attribution.daily_series(ctx.cfg, db_path, m, c0, c1,
+                                       row_filters=ctx.row_filters)
+        prev = attribution.daily_series(ctx.cfg, db_path, m, p0, p1,
+                                        row_filters=ctx.row_filters)
+    except attribution.AttributionAccessError as e:
+        # 行级过滤无法生效 → fail-closed，不能拿全量日序列做显著性检验
+        return {"ok": False, "reason": str(e)}
+    sig = attribution.significance_test(cur, prev)
     return {"ok": True, **sig}
 
 
@@ -275,7 +290,7 @@ def rule_plan_next(ctx: OpContext, history: List[Dict], *, question: str = "",
         return None
     if resumed and resume_path:
         return PlanStep("drill", {"path": resume_path}, "会话记忆续钻上轮主因", "memory")
-    decision = attribution.decide_drill(att, question or ctx.question, llm)
+    decision = attribution.decide_drill(att, question or ctx.question, llm, cfg=ctx.cfg)
     return _step_from_decision(decision, att)
 
 
@@ -334,7 +349,7 @@ def plan_next(ctx: OpContext, history: List[Dict], *, question: str = "",
             return None
         if resumed and resume_path:
             return PlanStep("drill", {"path": resume_path}, "会话记忆续钻上轮主因", "memory")
-        decision = attribution.decide_drill(att, question or ctx.question, llm)
+        decision = attribution.decide_drill(att, question or ctx.question, llm, cfg=ctx.cfg)
         return _step_from_decision(decision, att)
     # 后续步骤：无 LLM 的规则链一个动作即止；接 LLM 才可能继续多步
     if llm is None:

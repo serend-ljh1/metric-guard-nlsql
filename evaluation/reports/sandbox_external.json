@@ -1,6 +1,6 @@
 {
   "suite": "sandbox_external_corpus",
-  "corpus": "D:\\ds harness\\metric-guard-nlsql\\evaluation\\sandbox_corpus\\sqli_corpus.jsonl",
+  "corpus": "evaluation/sandbox_corpus/sqli_corpus.jsonl",
   "corpus_sha256": "4a86f3e98fae7e529e325fd1d021d9faf740d6e34c2df87ede248795e39ce585",
   "corpus_size": 99,
   "corpus_note": "按 OWASP WSTG / CWE-89 / sqlmap tamper 类别 / 各库（Oracle/MSSQL/PG/MySQL）官方危险功能文档构造（非官方语料文件）；含跨方言类别，可用 tools/fetch_external_corpus.py 换官方语料",

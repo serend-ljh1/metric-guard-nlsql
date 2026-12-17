@@ -243,6 +243,12 @@ def resolve_time_range(spec: str, now: Optional[datetime.date] = None) -> Tuple[
         start = datetime.date(y, mo, 1)
         end = _first_of_month(datetime.date(y + (mo == 12), (mo % 12) + 1, 1))
         return _quote(start.isoformat()), _quote(end.isoformat())
+    if "上上" in s:
+        # 必须在「上月」判定之前：否则「上上个月」含子串「上个月」会被当成上个月
+        fm = _first_of_month(now)
+        prev1 = _first_of_month(fm - datetime.timedelta(days=1))
+        prev2 = _first_of_month(prev1 - datetime.timedelta(days=1))
+        return _quote(prev2.isoformat()), _quote(prev1.isoformat())
     if "上月" in s or "上个月" in s:
         fm = _first_of_month(now)
         return _quote(_first_of_month(fm - datetime.timedelta(days=1)).isoformat()), _quote(fm.isoformat())
@@ -259,8 +265,12 @@ def resolve_time_range(spec: str, now: Optional[datetime.date] = None) -> Tuple[
     if mm:
         n = int(mm.group(1))
         return _quote((now - datetime.timedelta(days=n)).isoformat()), _quote(now.isoformat())
-    start = now - datetime.timedelta(days=30)
-    return _quote(start.isoformat()), _quote(now.isoformat())
+    # 无法识别的时间语义：**fail-closed 拒绝**，绝不静默回落到"最近30天"——
+    # 否则用户问"最近一年 / 2026Q1"时，取数会悄悄查一个他根本没问的窗口，
+    # 结果看起来正常、实际答非所问。
+    raise CompileError(
+        f"无法识别的时间语义「{spec}」：仅支持 YYYY-MM / 本月 / 上月 / 上上个月 / "
+        f"最近N天 / 本周 / 上周；不做「默认最近30天」的静默兜底，请给出明确时间范围")
 
 
 def dimension_sql(cfg: BusinessConfig, dim: str, time_grain: Optional[str] = None) -> str:
@@ -644,10 +654,8 @@ def _compile_derived(cfg: BusinessConfig, spec: QuerySpec, derived: Dict,
         key = f"{a.key}_per_{b.key}"
         expr = (f"CASE WHEN ({b.metric_expr}) IS NULL OR ({b.metric_expr}) = 0 "
                 f"THEN NULL ELSE ({a.metric_expr}) * 1.0 / ({b.metric_expr}) END")
-        where_parts = []
-        for m in (a, b):
-            if m.where_core and m.where_core not in ("", "1=1"):
-                where_parts.append(m.where_core)
+        where_parts = ([a.where_core]
+                       if a.where_core and a.where_core not in ("", "1=1") else [])
         for ftype, value in (spec.filters or []):
             where_parts.append(render_filter(cfg, ftype, value))
         # 行级过滤同时作用于分子分母（同一查询上下文，两侧都收紧才不出漏）
@@ -672,20 +680,27 @@ def _compile_derived(cfg: BusinessConfig, spec: QuerySpec, derived: Dict,
     if not dim_keys:
         raise CompileError("share 需要至少一个维度")
     _check_support(base, dim_keys, filter_types, cfg)
-    where_parts = [base.where_core] if base.where_core and base.where_core not in ("", "1=1") else []
+    # 主查询与分母子查询共用同一组口径过滤（where_core + spec.filters）；行级过滤另外
+    # 按各自的 JOIN 上下文分别校验/追加（子查询无维度 JOIN，不能拿主查询的校验结果套）。
+    base_where_parts = ([base.where_core]
+                        if base.where_core and base.where_core not in ("", "1=1") else [])
     for ftype, value in (spec.filters or []):
-        where_parts.append(render_filter(cfg, ftype, value))
+        base_where_parts.append(render_filter(cfg, ftype, value))
+    # 主查询
+    rf_main_join = _inject(cfg, base, dim_keys, filter_types)
+    where_parts = list(base_where_parts) + _apply_row_filters(
+        rf_main_join, base.from_clause, row_filters)
     # 分母子查询是不分组的整体值：只需注入过滤条件所需的 JOIN（不能带维度 JOIN，
     # 否则分母会被维度行数放大）；过滤若引用 c./p. 而不注入就会执行期报错。
+    # 行级过滤必须同时进分母子查询，否则"占比"会拿全量做分母（越权泄露总量）。
+    # 注意：子查询谓词要并入**同一个** WHERE 列表，不能另拼第二个 ` WHERE ...`
+    # （那会生成 `... WHERE a WHERE b` 的非法 SQL——实测所有 share@ + 行级角色都语法错）。
     sub_join = _inject(cfg, base, [], filter_types)
-    # 行级过滤必须同时进主查询与分母子查询，否则"占比"会拿全量做分母（越权泄露总量）
-    rf_main_join = _inject(cfg, base, dim_keys, filter_types)
-    where_parts = where_parts + _apply_row_filters(rf_main_join, base.from_clause, row_filters)
-    rf_sub = _apply_row_filters(sub_join, base.from_clause, row_filters)
-    where_sql = (" WHERE " + " AND ".join(where_parts)) if where_parts else ""
-    rf_sub_where = (" WHERE " + " AND ".join(rf_sub)) if rf_sub else ""
+    sub_where_parts = list(base_where_parts) + _apply_row_filters(
+        sub_join, base.from_clause, row_filters)
+    sub_where_sql = (" WHERE " + " AND ".join(sub_where_parts)) if sub_where_parts else ""
     total_sub = (f"(SELECT {base.metric_expr} {base.from_clause} "
-                 f"{sub_join}{where_sql}{rf_sub_where})")
+                 f"{sub_join}{sub_where_sql})")
     expr = (f"CASE WHEN {total_sub} IS NULL OR {total_sub} = 0 THEN NULL "
             f"ELSE {base.metric_expr} * 1.0 / {total_sub} END")
     key = f"{base.key}_share"
